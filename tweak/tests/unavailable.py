@@ -65,7 +65,45 @@ def test(work):
                 assert len(entries) == 3 and set(entries.values()) == {('Later', 0)}, entries
 
 
+def test_unmapped_present(work):
+    """Unmapped iOS 16 libraries (Symbols, libswiftObservation) that a newer host ships stay bound when listed."""
+    app = work / 'Unmapped.app'
+    app.mkdir()
+    ra.IOS16_TBDS = str(work)
+    for filename in ('catalog.tsv', 'forced.txt', 'split-overlays.txt'):
+        (work / filename).write_text('')
+    (work / 'findings.tsv').write_text('')
+    dylib(work / 'compat.dylib', COMPAT, 'int _sym_added;')
+    dylib(work / 'symbols.dylib', '/System/Library/Frameworks/Symbols.framework/Symbols', 'int _sym_existing, _sym_added, _sym_missing;')
+    client = 'extern int _sym_existing, _sym_added, _sym_missing; void *refs[] = {&_sym_existing, &_sym_added, &_sym_missing};'
+    dylib(app / 'Main', '@rpath/Main', client, work / 'symbols.dylib')
+    for has_tbd in (False, True):
+        tbd = work / 'Symbols.tbd'
+        if has_tbd:
+            tbd.write_text('__sym_existing\n')
+        elif tbd.exists():
+            tbd.unlink()
+        ra._tbd_cache.clear()
+        out = work / ('unmapped_present' if has_tbd else 'unmapped_absent')
+        subprocess.run([TOOL, 'rewrite', app, out, work, work / 'compat.dylib', '--tbds', work,
+                        '--findings', work / 'findings.tsv'], check=True)
+        ra.rewrite_macho(app / 'Main', work / 'reference', set(), {}, {'__sym_added'}, set(), COMPAT)
+        native = (out / 'Main').read_bytes()
+        assert native == (work / 'reference').read_bytes(), has_tbd
+        entries = {e['name']: (e['leaf'], e['weak']) for e in macho.parse_imports(native)['entries']}
+        if has_tbd:
+            assert entries['__sym_existing'] == ('Symbols', 0), entries
+            assert entries['__sym_added'] == ('EncoreApps16', 0), entries
+            assert entries['__sym_missing'] == ('Symbols', 1), entries
+        else:
+            assert entries['__sym_existing'] == ('Symbols', 1), entries
+            assert entries['__sym_added'] == ('EncoreApps16', 0), entries
+            assert entries['__sym_missing'] == ('Symbols', 1), entries
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         test(Path(folder))
+    with tempfile.TemporaryDirectory() as folder:
+        test_unmapped_present(Path(folder))
     print('Unavailable provider tests passed')
