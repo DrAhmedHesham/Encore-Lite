@@ -545,6 +545,9 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         # iOS 18 split SwiftUI in two. Xcode links the half through the whole, other tools name it directly.
         if macho.lib_leaf(path) == 'SwiftUICore' and name in ios16_exports(SWIFTUI):
             return SWIFTUI
+        # iOS 26 moved UIKit-bridged SwiftUI protocols (such as UITraitBridgedEnvironmentKey) from SwiftUI to UIKit.
+        if macho.lib_leaf(path) == 'UIKit' and name in ios16_exports(SWIFTUI):
+            return SWIFTUI
         # What moved to another library that the program loads too (NSPort and NSMachPort, before iOS 16).
         return ios16_overlay_provider(name) or next(
             (lib for lib in ord_libs if not name.startswith('_$s') and lib not in (path, compat_path)
