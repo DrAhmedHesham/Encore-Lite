@@ -52,6 +52,22 @@ That an app opens does not say that all of it works. What is simpler than on iOS
 - **Device binaries built for iOS 15.0.** [tweak/build.py](../tweak/build.py) compiles the binaries and [build_decrypt_helper.sh](../scripts/build_decrypt_helper.sh) `--ios15` directly against the iPhoneOS SDK with deployment target 15.0 (rather than Catalyst), so ARC does not reference libobjc register thunks absent on iOS 15.
 - **Resilient protocol requirements and hooks.** Protocol requirement descriptors added after iOS 15 are weak-linked to NULL ([macho.py](../scripts/macho.py)) or exported as absolute NULL ([AttributedStringKeyDescriptors.s](../shims/older15/foundation/AttributedStringKeyDescriptors.s)) so iOS 15's Swift runtime skips them. Extended-existential runtime entry points in [lookup.cpp](../scripts/modern/swiftrt/proto/lookup.cpp) are resolved with `dlsym`. [ElleKit.h](../shims/common/ElleKit.h) checks that `MSHookFunction` lies in an executable Mach-O segment before calling it.
 
+## Horizontal collection views on 15.7.1
+
+After a layout pass at zero height, setting a nonempty frame can make UIKit ask for item sizes before `setFrame:` returns. A parent that fills its size table just after setting the frame can then read an empty table. On iOS 15.7.1 only, [InitialFlowLayout15.h](../shims/older15/uikit/InitialFlowLayout15.h) defers the first matching bounds invalidation and calls `invalidateLayout` as soon as UIKit's setter returns. The next layout pass picks up the new sizes.
+
+This applies to an untransformed collection view using UIKit's frame setter and a standard horizontal flow layout without self-sizing or pinned headers or footers. Its immediate parent must be both its data source and the delegate that supplies item sizes.
+
+Build [InitialFlowLayout.m](../tests/uikit/InitialFlowLayout.m) separately, sign it for the device and run it on iOS 15.7.1. It compares the native and adapted behavior in one process and exits with 77 on other versions.
+
+```
+xcrun --sdk iphoneos clang -target arm64-apple-ios15.7.1 -fobjc-arc -fblocks -O2 \
+    tests/uikit/InitialFlowLayout.m -framework UIKit -framework Foundation \
+    -framework CoreGraphics -framework QuartzCore -o /tmp/InitialFlowLayout
+```
+
+On an iPhone 13 Pro Max (19H117), five cases went from four premature size requests each to none. The other twelve kept their original callback counts and first item width. The test also checks scrolling, reloading, nested frame changes and cleanup after an exception.
+
 ## Building it
 
 Independent checks run from the repository root with Python 3, NumPy and Clang (no Apple SDK needed):
