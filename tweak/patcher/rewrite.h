@@ -51,6 +51,8 @@ struct RewriteSettings {
     // Of the app at hand too: it counts on iOS 26 for Span. Apps for older systems load that from a library of their own (encore_loads_span), which
     // the App Store leaves out for a phone that reports iOS 26 or later.
     mutable bool lacksSpan = false;
+    // A program of the app with swift-perception or SwiftUIIntrospect leaves the question for the version to another one (encore_asks_elsewhere).
+    mutable bool asksElsewhere = false;
     bool preferHostProviders = false;                        // route moved symbols to this OS's overlays before Encore
 };
 
@@ -100,6 +102,9 @@ std::vector<std::string> encore_loads(const Bytes &commands);
 std::set<std::string> encore_required(const Bytes &original);
 // Whether this system, as it is, lacks something the image cannot start without. Also of an encrypted one.
 bool encore_lacks(const Bytes &original, ExportSource &exports);
+// Whether the program has one of the libraries whose questions for the version are answered by who asks, and no such question of its own: clang's
+// ___isPlatformVersionAtLeast is one function for all of an app's programs, the first that has it (Chick-fil-A).
+bool encore_asks_elsewhere(const Bytes &original);
 // Whether the image has a strong import iOS 16 lacks, so it genuinely has to be rewritten. Reads only the import tables, which
 // are never in the encrypted range, so it answers for an image that is still encrypted. One without imports answers false.
 bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &settings, const Findings &found, ExportSource &exports);

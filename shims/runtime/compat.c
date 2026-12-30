@@ -459,13 +459,23 @@ static const char *enc_kept_name(const char *name, size_t len) {
 #ifdef ENCORE_IOS15
 // `any Clock<Duration>`: a protocol whose associated types are given (Swift 5.7). A name has a reference to a description of its
 // shape, the types, and "Xj". iOS 15's Swift knows neither. Such a value is laid out like one of `any Clock`, so that is what is said.
-// `shape`: the text of the type in that description, "s5Clock_p..." up to its first "_p".
+// `shape`: the text of the type in that description. "s5Clock_p..." up to its first "_p"; the same for "_Xl", a protocol for classes, and "Xc", one with a
+// superclass. "yp...", any (~Copyable & ~Escapable), is Any (CNBC). What comes after says what the types are, or what the value cannot do.
 static size_t enc_shape_prefix(const char *shape) {
+    if (shape[0] == 'y' && shape[1] == 'p') return 2;
     for (size_t i = 0; shape[i] && i < 1024;) {
         const unsigned char c = (unsigned char)shape[i];
         if (c >= 0x01 && c <= 0x17) { i += 5; continue; }
         if (c >= 0x18 && c <= 0x1f) { i += 9; continue; }
+        if (c >= '1' && c <= '9') {             // a name, which may have any of these letters in it
+            size_t length = 0;
+            while (shape[i] >= '0' && shape[i] <= '9' && length < 1024) length = length * 10 + (size_t)(shape[i++] - '0');
+            while (length-- && shape[i]) i++;
+            continue;
+        }
         if (c == '_' && shape[i + 1] == 'p') return i + 2;
+        if (c == '_' && shape[i + 1] == 'X' && shape[i + 2] == 'l') return i + 3;
+        if (c == 'X' && shape[i + 1] == 'c') return i + 2;
         i++;
     }
     return 0;

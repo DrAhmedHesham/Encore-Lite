@@ -585,6 +585,9 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         // iOS 26 moved the plain types of CoreLocation, such as CLLocation, to a framework of their own.
         if (leaf == "_LocationEssentials" && sys.has(kCoreLocation, n)) return kCoreLocation;
         if (starts(n, "_$s")) for (auto &o : sys.overlays()) if (sys.has(o, n)) return o;
+        // What moved to another library that the program loads too: NSPort and NSMachPort are in CoreFoundation since iOS 16. As nothing, they
+        // left threads without a run loop.
+        if (!starts(n, "_$s")) for (auto &l : libs) if (l != path && l != S.compatPath && isSystem(l) && sys.has(l, n)) return l;
         return "";
     };
     // Patched by an older version, whose library had what this one leaves to iOS 16: the library that has it.
@@ -628,7 +631,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         if (moved.empty() && !overlayLeaf(returnedTo(e)).empty()) moved = returnedTo(e);
         if (moved == kSwiftUI) needsSwiftUI = true;
         else if (moved == kCoreLocation) needsLocation = true;
-        else if (!moved.empty() && !reexportOverlays.count(overlayLeaf(moved))) directOverlays.insert(overlayLeaf(moved));
+        else if (!overlayLeaf(moved).empty() && !reexportOverlays.count(overlayLeaf(moved))) directOverlays.insert(overlayLeaf(moved));
     }
 
     std::vector<std::string> wanted = {S.compatPath}, added;
@@ -668,7 +671,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         // An app on iOS 16's SwiftUI told that its minimum is available would reach newer SwiftUI that is not there.
         if (e.name == "__availability_version_check" && !widget) {
             if (kPerception.count(own)) replacement = "_encore_observation_check";
-            else if (makesSections || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
+            else if (makesSections || S.asksElsewhere || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
             else continue;
         }
         if (!inExports(replacement)) continue;
@@ -683,9 +686,12 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     for (auto &e : info.entries) if (eligible(e) && ends(e.name, "Tu")) tuBases.insert(e.name.substr(0, e.name.size() - 2));
 
     // For the log. The names are the program's own: no more than the log can take, and no control characters.
+    // What the program asks for with a weak import it can do without: "(optional)" in the log. The rest it needs as it is.
+    std::unordered_set<std::string> needed;
+    if (report.collectStandIns) for (auto &e : info.entries) if (!e.weak) needed.insert(e.name);
     auto note = [&](std::set<std::string> &names, const std::string &name) {
         if (report.collectStandIns && names.size() < 250 && name.size() <= 256 &&
-            name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == std::string::npos) names.insert(name);
+            name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == std::string::npos) names.insert(needed.count(name) ? name : name + " (optional)");
     };
     auto overlayOrdinal = [&](const std::string &path) { return reexportOverlays.count(overlayLeaf(path)) ? compat : ordinalOf.at(path); };
     // Async function pointer / its async function, missing on iOS 16: NULL is fatal (the caller reads the
@@ -888,6 +894,14 @@ bool encore_lacks(const Bytes &original, ExportSource &sys) {
     return false;
 }
 
+bool encore_asks_elsewhere(const Bytes &original) {
+    if (!containsPerception(original) && !containsIntrospect(original)) return false;
+    try {
+        for (auto &e : encore_parse_imports(original).entries) if (e.name == "__availability_version_check" || e.name == "_encore_perception_check" || e.name == "_encore_observation_check") return false;
+    } catch (const std::runtime_error &) { return false; }
+    return true;
+}
+
 bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &S, const Findings &found, ExportSource &sys) {
     ImportTable info;
     try {
@@ -903,6 +917,7 @@ bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &S, const
         if (e.weak || e.ordinal < 1 || e.ordinal > info.libraries.size() || !isSystem(e.library)) continue;
         const std::string leaf = encore_library_leaf(e.library), &n = e.name;
         if (S.splitOverlaySymbols.count(n)) continue;
+        if (S.asksElsewhere && n == "__availability_version_check") return true;
         // iOS 17.2 ends a program that calls these the usual way (../ios17/compat/ExceptionPorts17.c, only in the libraries from there on).
         if (n.size() > 16 && !n.compare(n.size() - 16, 16, "_exception_ports") && S.forced.count(n)) return true;
         // A strong system import absent on iOS 16 (or named by the probe/catalog) aborts dyld unless rewritten.

@@ -53,13 +53,19 @@ static BOOL prepareResponder(SEL selector) {
     class_addMethod(gResponderClass, selector, (IMP)zeroReply, "v@:");
     return YES;
 }
-// An object that forwards messages itself (a proxy, a list of delegates) knows better.
+// An object that forwards messages itself (a proxy, a list of delegates) knows better. One that is asked may ask for its own target in turn, which leads
+// here again: the answer is its own then (GOAT, whose Embrace SDK wraps the delegate of a URLSession).
 static BOOL forwardsItself(id object, SEL selector) {
+    static _Thread_local int asking;
+    if (asking) return YES;
     static IMP original;
     SEL signature = @selector(methodSignatureForSelector:);
     if (!original) original = class_getMethodImplementation(objc_getClass("NSObject"), signature);
     if (class_getMethodImplementation(object_getClass(object), signature) == original) return NO;
-    return ((id (*)(id, SEL, SEL))objc_msgSend)(object, signature, selector) != nil;
+    asking = 1;
+    const BOOL does = ((id (*)(id, SEL, SEL))objc_msgSend)(object, signature, selector) != nil;
+    asking = 0;
+    return does;
 }
 
 static id forwardMissing(id self, SEL _cmd, SEL selector) {

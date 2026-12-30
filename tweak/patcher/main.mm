@@ -394,7 +394,7 @@ static RewriteSettings settingsFrom(NSString *data, NSString *compatLibrary) {
 static NSString *adapterOf(const RewriteSettings &s) {
     CC_SHA256_CTX c; CC_SHA256_Init(&c);
     auto add = [&](const std::string &t) { CC_SHA256_Update(&c, t.c_str(), (CC_LONG)t.size() + 1); };
-    add(kEmbeds ? "15" : "14");               // the rules in rewrite.cpp: count up when they change
+    add(kEmbeds ? "16" : "15");               // the rules in rewrite.cpp: count up when they change
     for (auto *names : {&s.compatExports, &s.forced, &s.splitOverlaySymbols, &s.catalog}) {
         for (auto &n : std::set<std::string>(names->begin(), names->end())) add(n);
         add("");
@@ -598,14 +598,15 @@ static std::vector<Change> rewriteApp(NSString *app, const RewriteSettings &sett
         if (folder) keep(changes.back(), folder);
     };
     NSArray *widgets = widgetExtensions(app); std::set<std::string> atLaunch;
-    settings.passedOn.clear(); settings.lacksSpan = true;
+    settings.passedOn.clear(); settings.lacksSpan = true; settings.asksElsewhere = false;
     for (NSString *rel in filesBelow(app)) @autoreleasepool {
         NSString *path = [app stringByAppendingPathComponent:rel];
         if ([rel.lastPathComponent isEqual:@(kSpanLibrary)]) settings.lacksSpan = false;
-        if (isEmbedded(rel) || ![rel containsString:@"Frameworks/"] || !looksLikeMacho(path)) continue;
+        if (isEmbedded(rel) || !looksLikeMacho(path)) continue;
         try {
             const Bytes library = readFile(path);
-            if (encore_is_executable(library)) continue;
+            settings.asksElsewhere |= encore_asks_elsewhere(library);
+            if (encore_is_executable(library) || ![rel containsString:@"Frameworks/"]) continue;
             for (auto &e : encore_parse_reexports(library)) settings.passedOn[encore_library_leaf(path.UTF8String)][e.name] = encore_present_path(e.library, exports);
         } catch (const std::exception &) {}
     }

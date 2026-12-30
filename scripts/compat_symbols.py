@@ -24,12 +24,14 @@ def swiftui_name(symbol):
     return symbol
 
 
-# Functions that iOS 16 has and the library replaces under the same name, while it still calls Apple's.
-SYSTEM_NAMES = [b'_$s7SwiftUI4ViewPAAE19highPriorityGesture_9includingQrqd___AA0F4MaskVtAA0F0Rd__lF']
+# Functions that iOS 16 has and the library replaces under the same name, while it still calls Apple's: by the object that does.
+SYSTEM_NAMES = {'views.o': [b'_$s7SwiftUI4ViewPAAE19highPriorityGesture_9includingQrqd___AA0F4MaskVtAA0F0Rd__lF'],
+                'swiftui.o': [b'_$s7SwiftUI4ViewPAAE12drawingGroup6opaque9colorModeQrSb_AA014ColorRenderingH0OtF']}
 
 
 def keep_system_names(obj):
     """Rename the object's own uses of SYSTEM_NAMES, which shims/mobile/SystemGesture.c leads to SwiftUI."""
+    names = SYSTEM_NAMES[Path(obj).name]
     data = bytearray(Path(obj).read_bytes())
     offset, count = 32, struct.unpack_from('<I', data, 16)[0]
     for _ in range(count):
@@ -42,11 +44,11 @@ def keep_system_names(obj):
         name, kind = struct.unpack_from('<IB', data, symbols + 16 * i)
         start = strings + name
         text = bytes(data[start:data.index(0, start)])
-        if kind & 0xe == 0 and any(text in (n, n + b'QOMQ') for n in SYSTEM_NAMES):
+        if kind & 0xe == 0 and any(text in (n, n + b'QOMQ') for n in names):
             data[start:start + len(text)] = text.replace(b'7SwiftUI', b'7ENCOREU', 1)
             renamed += 1
-    if renamed != 2 * len(SYSTEM_NAMES):
-        raise ValueError(f'{renamed} uses of system names, expected {2 * len(SYSTEM_NAMES)}')
+    if renamed != 2 * len(names):
+        raise ValueError(f'{renamed} uses of system names, expected {2 * len(names)}')
     Path(obj).write_bytes(bytes(data))
 
 

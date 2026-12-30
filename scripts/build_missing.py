@@ -11,6 +11,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import compat_symbols
 from apple_platform import target_platform
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +89,8 @@ def compile_objects(work, modern=False, ios15=False):
         path = work / name
         if catalyst:
             target_platform(path)
+        if name in compat_symbols.SYSTEM_NAMES:
+            compat_symbols.keep_system_names(path)
         objects.append(path)
 
     def c(source, flags=ccat, catalyst=True, arc=False, name=None):
