@@ -735,3 +735,7 @@ In the patcher:
   behind an `if` keep their last value when the other branch comes (Claude, issue 258): iOS 15 makes the items once.
   Charts are an empty place with the size they are given: they told SwiftUI zeros about themselves, which ended Salt Player at its statistics. And installd takes apps whose watch
   app has widgets (Muse 21, issues 218 and 220): iOS 15 wants a class or a storyboard from every extension, also from those that never run on the phone.
+- **The A12 gets no segment of ours.** Since 0.6.0 the patcher puts what replaces newer instructions into a segment of its own (`processor.cpp`). Muse, Coolapk and Netflix ended at once on
+  the iPhone XS, XS Max and XR (issues 228, 231 and 259; probably 262 and a comment on 37): Muse and Coolapk get that segment for a single instruction, and Netflix ended inside the library
+  that has it. No other chip was reported. The A12 is the only one that lacks an instruction and has the processor's own check of code pages, which is taken for the reason; there was no
+  A12 to try it on. On arm64e chips the code goes into free space behind the load commands, or the instruction stays, as before 0.6.0.

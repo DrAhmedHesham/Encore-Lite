@@ -401,7 +401,7 @@ static RewriteSettings settingsFrom(NSString *data, NSString *compatLibrary) {
 static NSString *adapterOf(const RewriteSettings &s) {
     CC_SHA256_CTX c; CC_SHA256_Init(&c);
     auto add = [&](const std::string &t) { CC_SHA256_Update(&c, t.c_str(), (CC_LONG)t.size() + 1); };
-    add(kEmbeds ? "18" : "16");               // the rules in rewrite.cpp: count up when they change
+    add(kEmbeds ? "19" : "17");               // the rules in rewrite.cpp: count up when they change
     for (auto *names : {&s.compatExports, &s.forced, &s.splitOverlaySymbols, &s.catalog}) {
         for (auto &n : std::set<std::string>(names->begin(), names->end())) add(n);
         add("");
@@ -550,6 +550,8 @@ static const Processor &processor() {
         Processor p;
         p.crc = knows({"hw.optional.armv8_crc32", "hw.optional.arm.FEAT_CRC32"}); p.atomics = knows({"hw.optional.armv8_1_atomics", "hw.optional.arm.FEAT_LSE"});
         p.rcpc = knows({"hw.optional.arm.FEAT_LRCPC"}); p.rcpc2 = knows({"hw.optional.arm.FEAT_LRCPC2"});
+        int kind = 0; size_t size = sizeof kind;
+        p.ownSegment = sysctlbyname("hw.cpusubtype", &kind, &size, nullptr, 0) || kind != 2 /* CPU_SUBTYPE_ARM64E: the A12 and later */;
         return p;
     }();
     return found;
