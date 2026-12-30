@@ -78,6 +78,8 @@ def compile_objects(work, modern=False, ios15=False):
             run(args)
             if catalyst:
                 target_platform(work / name)
+            if name in compat_symbols.SYSTEM_NAMES:
+                compat_symbols.keep_system_names(work / name)
         objects.append(work / name)
         pending.append(compilers.submit(job))
 
@@ -89,8 +91,6 @@ def compile_objects(work, modern=False, ios15=False):
         path = work / name
         if catalyst:
             target_platform(path)
-        if name in compat_symbols.SYSTEM_NAMES:
-            compat_symbols.keep_system_names(path)
         objects.append(path)
 
     def c(source, flags=ccat, catalyst=True, arc=False, name=None):
@@ -251,7 +251,7 @@ def compile_objects(work, modern=False, ios15=False):
         module('EncoreDTS', ROOT / 'shims/resources/dts.swift', 'DeveloperToolsSupport')
         swiftui_sources = ['Keyframes', 'Animators', 'Scrolling', 'Shaders', 'ShaderEffects', 'Styles',
                            'TextLayout', 'Modifiers', 'SymbolEffects', 'Tabs', 'CustomAnimations', 'SmallTypes', 'Unavailable', 'Mesh', 'Rest', 'Conformances', 'Paths', 'SmallValues', 'Transactions', 'TimeText', 'MoreValues', 'MoreAPI', 'Later', 'AnimatorModifiers',
-                           'GestureRepresentable']
+                           'GestureRepresentable', 'SpatialEvents']
         if ios15:
             swiftui_sources += ['../../older15/missing/' + n for n in ('Ios16', 'Ios15ToolbarBridge', 'Ios15OverlayPreference', 'Ios15GeometryAction', 'Ios15Presentation')]
         sw('EncoreSwiftUIMissing', ['swiftui/%s.swift' % n for n in swiftui_sources], 'swiftui.o', 'SwiftUI')
@@ -365,6 +365,7 @@ def compile_objects(work, modern=False, ios15=False):
         c('frameworks/Smaller.c', cdesk, False)
         c('frameworks/CxxExceptions.c', cdesk, False)
         c('runtime/SmallEntries.s', clang + desk, False)
+        sw('EncoreLockFlags', ['runtime/LockFlags.swift'], 'LockFlags.o', 'os', extra=checks_off + noauto)
         c('runtime/TaskEntries.c', cdesk, False)
         sw('EncoreAsyncNext', ['runtime/AsyncNext.swift'], 'AsyncNext.o', None, desk, extra=checks_off)
         sw('EncoreSpan', ['runtime/Span26.swift'], 'Span26.o', 'Swift', extra=checks_off + noauto + ['-enable-experimental-feature', 'LifetimeDependence'])

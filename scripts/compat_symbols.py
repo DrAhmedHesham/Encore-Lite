@@ -28,6 +28,8 @@ def swiftui_name(symbol):
 SYSTEM_NAMES = {'views.o': [b'_$s7SwiftUI4ViewPAAE19highPriorityGesture_9includingQrqd___AA0F4MaskVtAA0F0Rd__lF'],
                 'swiftui.o': [b'_$s7SwiftUI4ViewPAAE12drawingGroup6opaque9colorModeQrSb_AA014ColorRenderingH0OtF']}
 
+renamed_objects = set()
+
 
 def keep_system_names(obj, names=None):
     """Rename the object's own uses of SYSTEM_NAMES, which shims/mobile/SystemGesture.c leads to SwiftUI."""
@@ -50,6 +52,13 @@ def keep_system_names(obj, names=None):
     if renamed != 2 * len(names):
         raise ValueError(f'{renamed} uses of system names, expected {2 * len(names)}')
     Path(obj).write_bytes(bytes(data))
+    renamed_objects.add(Path(obj).name)
+
+
+def check_system_names():
+    """Each object of SYSTEM_NAMES was renamed. One that was not asks for its own replacement and calls itself without end (ChatGPT, JetBlue, McDonald's)."""
+    if renamed_objects != set(SYSTEM_NAMES):
+        raise ValueError(f'{sorted(set(SYSTEM_NAMES) - renamed_objects)} call their own replacements, not SwiftUI')
 
 
 def resolve(shims, baseline, work, *, mobile=False):
