@@ -677,6 +677,11 @@ Found for 0.6.5:
   programs whose own `LC_BUILD_VERSION` says so. `_TaskModifier2` also has the fields of `_TaskModifier` now.
 - **`SpatialEventGesture`** (iOS 18, one touch) for Meniscus, **`OSAllocatedUnfairLockFlags`** (iOS 18) for Netflix.
 - **A scroll view's own recognizer** as a `UIGestureRecognizerRepresentable` keeps its delegate and its place; UIKit throws otherwise (Claude, issue 227).
+- **A question is not a message.** `AppSelectorGaps.m` gives messages that the system lacks a target that answers nothing. GOAT's Embrace SDK asks delegates for that target
+  itself, to learn whether they pass a message on: on iOS 15 every one of them did, the challenge of each connection went nowhere, and no request ended. Only
+  CoreFoundation's `___forwarding___` gets the target now. `tests/mobile/ForwardQuery.m`.
+- **SwiftUI in a navigation bar on iOS 15** (`UIHostingConfiguration`, `Hosting15.swift`): the nearest view controller is the navigation controller there, and a child of that is its
+  next page. Perplexity's home was gone.
 - **The watt** is unknown to iOS 15's HealthKit, which throws: a joule in a second there (Muse, issue 220).
 - **`forwardsItself` asks once.** GOAT's Embrace SDK wraps the delegate of a `URLSession` and asks for its target while we ask it.
 - **`std::to_chars`** for floating point (iOS 16.3), `UICommand` with a subtitle, `SerialExecutor.asUnownedSerialExecutor`, `UITextSelectionDisplayInteraction` (Termius,

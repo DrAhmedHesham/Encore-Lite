@@ -68,7 +68,19 @@ static BOOL forwardsItself(id object, SEL selector) {
     return does;
 }
 
+// The runtime asks for the target of a message that was sent and has no method (from CoreFoundation's ___forwarding___). An app can ask as well, to learn
+// whether an object would pass a message on, and has to hear the truth: GOAT's Embrace SDK then sent the challenge of every connection to the stand-in,
+// which answers nothing, and no request came to an end. An override that asks its superclass still speaks for the runtime.
+static BOOL onlyAsked(id object, const void *caller, IMP mine) {
+    static const void *foundation; static dispatch_once_t once;
+    dispatch_once(&once, ^{ Dl_info info; if (dladdr((const void *)CFRetain, &info)) foundation = info.dli_fbase; });
+    Dl_info info;
+    return foundation && dladdr(caller, &info) && info.dli_fbase != foundation &&
+        class_getMethodImplementation(object_getClass(object), @selector(forwardingTargetForSelector:)) == mine;
+}
+
 static id forwardMissing(id self, SEL _cmd, SEL selector) {
+    if (onlyAsked(self, __builtin_return_address(0), (IMP)forwardMissing)) return gOriginal ? gOriginal(self, _cmd, selector) : nil;
     if (sOlder && initializes(selector) && !forwardsItself(self, selector) && class_addMethod(object_getClass(self), selector, (IMP)plainInit, "@@:")) return self;
     if (prepareResponder(selector) && !forwardsItself(self, selector)) {
         os_log_error(OS_LOG_DEFAULT, "encore: missing method %{public}s on %{public}s", sel_getName(selector),
@@ -79,6 +91,7 @@ static id forwardMissing(id self, SEL _cmd, SEL selector) {
 }
 
 static id forwardMissingClass(id self, SEL _cmd, SEL selector) {
+    if (onlyAsked(self, __builtin_return_address(0), (IMP)forwardMissingClass)) return gOriginalClass ? gOriginalClass(self, _cmd, selector) : nil;
     if (prepareResponder(selector) && !(sOlder && forwardsItself(self, selector))) return gResponder;
     return gOriginalClass ? gOriginalClass(self, _cmd, selector) : nil;
 }
