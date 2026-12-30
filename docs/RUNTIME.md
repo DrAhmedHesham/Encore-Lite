@@ -710,7 +710,9 @@ In the patcher:
 
 - **A result that nobody writes.** An `async` function that iOS lacks gets a stand-in which returns nothing (`AsyncIteratorThunk.s`). A generic result is written to a place the
   caller names in `x0`, which the stand-in does not know, so the caller went on with what was in that memory. `CameraCaptureIntent.appContext` is such a function: Leica LUX
-  released its "context" in the first second (issues 90 and 237). The real ones were in the library already, without Apple's names (`shims/intents/aliases.txt`).
+  released its "context" in the first second (issues 90 and 237), and so did Halide. The real ones were in the library already, without Apple's names (`shims/intents/aliases.txt`).
+  `WidgetInfo.widgetConfigurationIntent(of:)` was another: Muse ended for people with a widget of it on the Home Screen (issue 255). Of 503 stand-ins in the logs of both test phones,
+  five have such a result; `ExportStates.swift` has three of them now, and the other two (`Iterable`, `XPCDictionary`) are left.
 - **`LockedCameraCapture`** (iOS 18): camera apps ask at launch what their camera on the Lock Screen has left for them, and the call led to address 0 (Blackmagic Camera, issue 37).
   `LockedCamera.swift` answers that there is nothing.
 - **Shaders of apps for iOS 26** read textures through `air.get_read_sampler`, which iOS 16's compiler does not know ("Encountered unlowered function call"). `lowerReads` in
@@ -727,6 +729,7 @@ In the patcher:
 - **Signing in with an https callback** (iOS 17.4) works in a web view of the app, which sees the address before it is opened (`WebSignIn.h`; Trakt, issue 248). The system's window
   belongs to Safari and tells the app only of redirects to a scheme. Cookies are the app's own, and a link that arrives by mail opens in Safari, not there.
 - **On iOS 15:** `HKUnit` answers for units it does not know (Muse, issue 220). A text view with the newer text engine in its container gets the older one over the same text
-  (Gemini's answers, issue 220; `Methods15.m`). Content of a toolbar with state of its own is read while its container is still being made (`SettledValue.c`, Salt Player, issue 250).
+  (Gemini's answers, issue 220; `Methods15.m`). Content of a toolbar with state of its own is read while its container is still being made (`SettledValue.c`, Salt Player, issue 250), and items
+  behind an `if` keep their last value when the other branch comes (Claude, issue 258): iOS 15 makes the items once.
   Charts are an empty place with the size they are given: they told SwiftUI zeros about themselves, which ended Salt Player at its statistics. And installd takes apps whose watch
   app has widgets (Muse 21, issues 218 and 220): iOS 15 wants a class or a storyboard from every extension, also from those that never run on the phone.
