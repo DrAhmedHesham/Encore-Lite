@@ -366,6 +366,9 @@ def newer(phone, uuid, minimum='18.0', version='1'):
 def told(phone):
     """The states, what EncoreInstaller asks the store for as a newer iOS, what EncoreLaunch lets open, and what was tried so far."""
     launch = plistlib.loads((phone.choices.parent / 'encore-launch.plist').read_bytes())
+    states = phone.root / 'usr/share/encore-lite/states.plist'             # the same for the App Store
+    assert plistlib.loads(states.read_bytes()) == {a['id']: a['state'] for a in plistlib.loads((phone.state / 'status.plist').read_bytes())}
+    assert states.stat().st_mode & 0o777 == 0o644
     return ({a['id'][12:]: a['state'] for a in plistlib.loads((phone.state / 'status.plist').read_bytes())}, sorted(i[12:] for i in plistlib.loads((phone.root / 'usr/share/encore-lite/patched.plist').read_bytes())),
             sorted(Path(p).parent.name for p in launch['left'] if p not in launch['failed']), phone.log.read_text().count('decrypting'))
 

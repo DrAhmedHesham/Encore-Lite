@@ -5,6 +5,8 @@
 // button reads GET* and opens the Encore Lite app, which installs a decrypted copy from decrypt.day. With it off the buttons stay
 // Apple's: the app downloads from the App Store and encore-patch decrypts it on the device.
 //
+// The page of an app says below its button when the app needs a newer iOS than this one, and what Encore Lite does about it.
+//
 // OfferButton is a plain UIView whose taps the App Store handles elsewhere, so a tap recognizer on the button takes them first.
 #import "../DecryptDayMode.h"
 #import "../PatchedApps.h"
@@ -26,6 +28,8 @@ static NSString *const kSpoofOff    = @"/private/var/tmp/encore-installer.off";
 // App Store name -> bundle identifier, from iOS's own list: the App Store's sandbox hides the apps' folders on some phones. The store
 // name ("Claude by Anthropic") often differs from the one on the Home Screen ("Claude"). Apps installed without it go by their own.
 static NSDictionary<NSString *, NSString *> *installedApps;
+static NSDictionary<NSString *, NSString *> *installedVersions, *appStates;     // bundle identifier -> version, and what encore-patch says of it
+static NSArray<NSString *> *updatedApps;                                // those that get versions for a newer iOS
 
 static NSString *textOf(id object, const char *name) {
     SEL s = sel_registerName(name);
@@ -59,7 +63,7 @@ static void askForNames(NSArray<NSString *> *items) {
 static void readInstalledApps(void) {
     if (!currentNames) currentNames = [NSMutableDictionary dictionary];
     NSMutableArray *unknown = [NSMutableArray array];
-    NSMutableDictionary *found = [NSMutableDictionary dictionary];
+    NSMutableDictionary *found = [NSMutableDictionary dictionary], *versions = [NSMutableDictionary dictionary];
     id workspace = ((id (*)(id, SEL))objc_msgSend)(objc_getClass("LSApplicationWorkspace"), sel_registerName("defaultWorkspace"));
     SEL all = sel_registerName("allInstalledApplications");
     NSUInteger fromStore = 0, known = 0;
@@ -69,10 +73,14 @@ static void readInstalledApps(void) {
         else name = textOf(app, "localizedName");
         if (identifier && name && (textOf(app, "itemName") || !found[name])) found[name] = identifier;
         if (!identifier || ![textOf(app, "applicationType") isEqual:@"User"]) continue;
+        versions[identifier] = textOf(app, "shortVersionString") ?: @"";
         if (!currentNames[identifier]) [unknown addObject:identifier];
         else if (currentNames[identifier].length) { found[currentNames[identifier]] = identifier; known++; }
     }
     installedApps = found;
+    installedVersions = versions;
+    appStates = ELAppStates();
+    updatedApps = ELPatchedApps();
     if (unknown.count) askForNames(unknown);
     os_log(OS_LOG_DEFAULT, "EncoreStore: %lu names of installed apps, %lu from their installation, %lu current ones", (unsigned long)found.count, (unsigned long)fromStore, (unsigned long)known);
 }
@@ -136,7 +144,14 @@ static NSString *escaped(NSString *s) {
     return [s stringByAddingPercentEncodingWithAllowedCharacters:plain];
 }
 
-static NSHashTable<UIView *> *buttons;       // those laid out so far
+static NSHashTable<UIView *> *buttons, *pages;       // those laid out so far
+
+// The App Store of the account, which need not be the one of the phone's region: "143441-1,29", the last part being the language.
+static NSString *storeFront(void) {
+    id device = ((id (*)(id, SEL))objc_msgSend)(objc_getClass("SSDevice"), sel_registerName("currentDevice"));
+    NSString *front = textOf(device, "storeFrontIdentifier");
+    return [front rangeOfString:@"^[0-9]+[-0-9, a-z:]*$" options:NSRegularExpressionSearch].length ? front : nil;
+}
 
 static NSDictionary *listingForAppName(NSString *name) {
     if (!name.length) return nil;
@@ -144,9 +159,12 @@ static NSDictionary *listingForAppName(NSString *name) {
         NSDictionary *cached = nameToListing()[name];
         if (cached) return cached.count ? cached : nil;
     }
-    NSString *country = [NSLocale.currentLocale objectForKey:NSLocaleCountryCode] ?: @"US";
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://itunes.apple.com/search?term=%@&entity=software&limit=25&country=%@", escaped(name), country]];
-    NSURLRequest *req = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:8];
+    // `country` would win over the header. `store` means nothing to Apple: it keeps the answers of two App Stores apart in the cache.
+    NSString *front = storeFront(), *country = [NSLocale.currentLocale objectForKey:NSLocaleCountryCode] ?: @"US";
+    NSString *where = front ? [@"store=" stringByAppendingString:escaped(front)] : [@"country=" stringByAppendingString:country];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://itunes.apple.com/search?term=%@&entity=software&limit=25&%@", escaped(name), where]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:8];
+    if (front) [req setValue:front forHTTPHeaderField:@"X-Apple-Store-Front"];
     __block NSData *data = nil;
     dispatch_semaphore_t sem = dispatch_semaphore_create(0);
     [[NSURLSession.sharedSession dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
@@ -170,7 +188,26 @@ static NSDictionary *listingForAppName(NSString *name) {
     return listing;
 }
 
-// Whether this app's current version is one that only decrypt.day has in a form iOS 16 can open. Asks for the listing if it is not known,
+// What Apple's list says of an app. Asks for it if it is not known, one app after the other: Apple answers only some twenty searches a minute.
+// The buttons and pages are laid out again with the answer.
+static NSDictionary *knownListing(NSString *name) {         // main thread
+    static NSMutableDictionary<NSString *, NSDate *> *asked; static dispatch_queue_t queue;
+    if (!name.length) return nil;
+    NSDictionary *known;
+    @synchronized (nameToListing()) { known = nameToListing()[name]; }
+    if (known) return known;
+    if (!asked) { asked = [NSMutableDictionary dictionary]; queue = dispatch_queue_create("dev.px86.encore-lite.listings", DISPATCH_QUEUE_SERIAL); }
+    if (asked[name] && asked[name].timeIntervalSinceNow > -60) return nil;
+    asked[name] = NSDate.date;
+    dispatch_async(queue, ^{
+        if (!listingForAppName(name)) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (UIView *button in buttons.allObjects) [button setNeedsLayout];
+            for (UIView *page in pages.allObjects) [page setNeedsLayout];
+        });
+    });
+    return nil;
+}
 // decrypt.day is one global switch (DecryptDayMode.h): when it is on, every third-party app gets its decrypted copy.
 static BOOL fromDecryptDay(NSString *name) {
     (void)name;
@@ -458,6 +495,7 @@ static CADisplayLink *pictures;
 static void refresh(void) {
     readInstalledApps();                    // a name lookup that ends calls this again, with nothing left to ask for
     for (UIView *button in buttons.allObjects) [button setNeedsLayout];
+    for (UIView *page in pages.allObjects) [page setNeedsLayout];
 }
 
 static IMP origLayout;
@@ -526,6 +564,83 @@ static void hookedLayout(UIView *self, SEL _cmd) {
     }
 }
 
+// ---- the page of an app ----
+
+// What the page says of an app, or nil if there is nothing to say. `installed` is the version on the phone, nil without one, and `state` what
+// encore-patch says of it. One that is older than the App Store's is not the one that `minimum` is about: that comes as an update, but only to
+// an app that is patched or was picked for it (`updates`).
+static NSString *pageNote(NSString *minimum, NSString *version, NSString *installed, NSString *state, BOOL updates, NSString *here) {
+    if (![minimum isKindOfClass:NSString.class] || !minimum.length || [minimum compare:here options:NSNumericSearch] != NSOrderedDescending) return nil;
+    NSString *needs = [minimum hasSuffix:@".0"] ? [minimum substringToIndex:minimum.length - 2] : minimum;
+    if (installed.length && [version isKindOfClass:NSString.class] && [installed compare:version options:NSNumericSearch] != NSOrderedAscending) {
+        if ([@[@"patched", @"outdated"] containsObject:state ?: @""]) return ELText(@"Patched by Encore Lite", @"已由 Encore Lite 打补丁");
+        if ([state isEqual:@"failed"]) return ELText(@"Couldn’t be patched, see Encore Lite", @"打补丁失败，请查看 Encore Lite");
+        if ([state isEqual:@"restored"]) return ELText(@"Not patched, patch it in Encore Lite", @"未打补丁，可在 Encore Lite 中打补丁");
+        if ([state isEqual:@"waiting"] || (!state && updates)) return ELText(@"Waiting to be patched", @"正在等待打补丁");
+        return nil;
+    }
+    if (installed && !updates) return [NSString stringWithFormat:ELText(@"Newest needs iOS %@, pick it in Encore Lite", @"最新版需要 iOS %@，可在 Encore Lite 中选择"), needs];
+    return [NSString stringWithFormat:ELText(@"Needs iOS %@, will be patched", @"需要 iOS %@，将自动打补丁"), needs];
+}
+
+static UIView *partOf(UIView *page, const char *name) {
+    SEL s = sel_registerName(name);
+    id part = [page respondsToSelector:s] ? ((id (*)(id, SEL))objc_msgSend)(page, s) : nil;
+    return [part isKindOfClass:UIView.class] ? part : nil;
+}
+
+static IMP origPageLayout;
+static void hookedPageLayout(UIView *self, SEL _cmd) {
+    static const char key;
+    ((void (*)(id, SEL))origPageLayout)(self, _cmd);
+    [pages addObject:self];
+    UILabel *label = objc_getAssociatedObject(self, &key), *title = (UILabel *)partOf(self, "accessibilityTitleLabel");
+    UIView *button = partOf(self, "accessibilityOfferButton");
+    NSString *name = [title isKindOfClass:UILabel.class] ? title.text : nil, *note = nil;
+    if (button && !button.hidden && name.length && access(kSpoofOff.fileSystemRepresentation, F_OK)) {
+        NSDictionary *listing = knownListing(name);
+        NSString *identifier = listing[@"bundleId"];
+        NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
+        if (identifier) note = pageNote(listing[@"minimumOsVersion"], listing[@"version"], installedVersions[identifier], appStates[identifier], [updatedApps containsObject:identifier],
+                                        [NSString stringWithFormat:@"%ld.%ld.%ld", (long)v.majorVersion, (long)v.minorVersion, (long)v.patchVersion]);
+    }
+    if (!note) { label.hidden = YES; return; }
+    if (!label) {
+        label = [UILabel new];
+        label.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+        label.textColor = UIColor.secondaryLabelColor;
+        label.adjustsFontSizeToFitWidth = YES;
+        label.minimumScaleFactor = 0.7;
+        objc_setAssociatedObject(self, &key, label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [button.superview addSubview:label];
+    }
+    if (![label.text isEqualToString:note]) {
+        label.text = note;
+        os_log(OS_LOG_DEFAULT, "EncoreStore: page of '%{public}@': %{public}@, button %{public}@ in %{public}@", name, note, NSStringFromCGRect(button.frame), NSStringFromCGRect(button.superview.bounds));
+    }
+    label.hidden = NO;
+    // Right below the button, up to the edge of the page, on the side that the language begins on.
+    UIView *in = label.superview; CGRect at = button.frame; CGFloat margin = 20;
+    BOOL right = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    CGFloat from = right ? margin : at.origin.x, to = right ? at.origin.x + at.size.width : in.bounds.size.width - margin;
+    label.textAlignment = right ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    // There are 19 points down to the line below. The row of the button goes up a little for more, as far as the text above it leaves room.
+    // The App Store has just placed all of it anew.
+    CGFloat above = 0;
+    for (NSString *text in @[@"accessibilityTitleLabel", @"accessibilityDeveloperLabel", @"accessibilityTaglineLabel", @"accessibilityTertiaryTitleLabel"]) {
+        UIView *part = partOf(self, text.UTF8String);
+        if (!part || part.hidden || part.bounds.size.height <= 0) continue;
+        CGRect there = [part convertRect:part.bounds toView:in];
+        above = MAX(above, there.origin.y + there.size.height);
+    }
+    const CGFloat up = MAX(0, MIN(6, at.origin.y - above - 8));
+    for (NSString *one in @[@"accessibilityOfferButton", @"accessibilityOfferSubtitleLabel", @"accessibilityShareButton"]) {
+        UIView *part = partOf(self, one.UTF8String);
+        part.center = CGPointMake(part.center.x, part.center.y - up);
+    }
+    label.frame = CGRectMake(from, at.origin.y + at.size.height + 3 - up / 2, MAX(0, to - from), 14);
+}
+
 // The App Store keeps the list of updates it was given. After App Store compatibility was turned off, that still had the versions for a newer
 // iOS, and offered them. Ask for a new list once after each change of the switch, and once after each update of Encore Lite: until 0.5.0 Apple
 // was told the wrong version here, and the list that came back stayed. Also when other apps are patched, because only their
@@ -568,11 +683,15 @@ static void begin(void) {
         Class offer = objc_getClass("_TtC8AppStore11OfferButton");
         if (!offer) { os_log(OS_LOG_DEFAULT, "EncoreStore: OfferButton class not found"); return; }
         buttons = [NSHashTable weakObjectsHashTable];
+        pages = [NSHashTable weakObjectsHashTable];
         readInstalledApps();
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification object:nil queue:NSOperationQueue.mainQueue
                                                     usingBlock:^(NSNotification *note) { refresh(); reloadUpdates(); }];
         Method lay = class_getInstanceMethod(offer, @selector(layoutSubviews));
         if (lay) origLayout = method_setImplementation(lay, (IMP)hookedLayout);
+        Class page = objc_getClass("_TtC8AppStore31ProductLockupCollectionViewCell");
+        Method layPage = page ? class_getInstanceMethod(page, @selector(layoutSubviews)) : NULL;
+        if (layPage) origPageLayout = method_setImplementation(layPage, (IMP)hookedPageLayout);
         static int changes;                     // encore-patch began or finished with an app
         notify_register_dispatch("dev.px86.encore-lite.waiting", &changes, dispatch_get_main_queue(), ^(int token) { refresh(); });
         os_log(OS_LOG_DEFAULT, "EncoreStore: loaded (decrypt.day=%d, spoofOff=%d)", (int)ELDecryptDayOn(), (int)(access(kSpoofOff.fileSystemRepresentation, F_OK) == 0));

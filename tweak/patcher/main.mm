@@ -135,6 +135,7 @@ static NSString *const kMarkers = @"encore27/show-jailbreak";              // ne
 static NSString *const kWork = onPhone(@"/private/var/tmp");
 static NSString *const kApps = onPhone(@"/var/containers/Bundle/Application");
 static NSString *const kPatchedList = jailbreakPath(EL_PATCHED_FILE);      // read by EncoreInstaller in appstored, and others: PatchedApps.h
+static NSString *const kStates = jailbreakPath(EL_STATES_FILE);             // read by EncoreStore
 static NSString *const kLaunchState = onPhone(@"/private/var/tmp/encore-launch.plist");    // read by EncoreLaunch in SpringBoard: launch/Waiting.h
 // The control app (tweak/app/EncoreLite.m) asks for something by leaving a file here, named after the app (serveRequests). launchd
 // starts this program when one appears.
@@ -1764,7 +1765,7 @@ static void report() {
     static std::mutex one; std::lock_guard<std::mutex> lock(one);
     NSArray *skipped = [NSArray arrayWithContentsOfFile:statePath(@"skip.plist")];
     NSDictionary *failures = [NSDictionary dictionaryWithContentsOfFile:statePath(@"failures.plist")], *here = hereAlready();
-    NSMutableArray *out = [NSMutableArray array];
+    NSMutableArray *out = [NSMutableArray array]; NSMutableDictionary *states = [NSMutableDictionary dictionary];
     for (auto &a : installedApps()) @autoreleasepool {
         const bool runs = a.fits && !a.decrypted;       // shown, or it would seem to be missing
         if ((!a.needsNewer && !a.decrypted && !runs) || access(a.path.fileSystemRepresentation, F_OK)) continue;
@@ -1787,9 +1788,14 @@ static void report() {
         if (c == Patched && ours && [record[@"date"] isKindOfClass:NSDate.class]) entry[@"date"] = record[@"date"];
         if (failed) { entry[@"reason"] = failure[@"reason"] ?: @""; entry[@"tries"] = @([failure[@"tries"] intValue]); }
         if (old && [skipped containsObject:a.identifier]) entry[@"left"] = @YES;           // it waits for the user, also if others do not
-        [out addObject:entry];
+        [out addObject:entry]; states[a.identifier] = state;
     }
     tell(@"status.plist", out);
+    if ([[NSDictionary dictionaryWithContentsOfFile:kStates] isEqual:states]) return;           // this is asked for after every app
+    makeFolder(kStates.stringByDeletingLastPathComponent);
+    if (![states writeToFile:kStates atomically:YES]) { say(@"%@ cannot be written: %s", kStates, strerror(errno)); return; }
+    chmod(kStates.fileSystemRepresentation, 0644);
+    notify_post("dev.px86.encore-lite.waiting");           // EncoreStore: the page that is open
 }
 
 // Tells EncoreStore which apps need nothing more ("settled"), and EncoreLaunch which ones not to hold back, although they are as the App Store delivered them: those the user restored, and
@@ -2389,7 +2395,7 @@ static int automatic() {
 static int restoreAll() {
     int failed = 0;
     remove(kLaunchState);                   // nothing will be adapted any more
-    remove(kPatchedList);
+    remove(kPatchedList); remove(kStates);
     remove(statePath(@"here.plist"));       // if the package is installed again, what is here then was here already
     for (NSString *identifier in [NSFileManager.defaultManager contentsOfDirectoryAtPath:statePath(@"apps") error:nil]) {
         try { restoreApp(identifier); } catch (const std::exception &e) { say(@"%@: %s", identifier, e.what()); failed = 1; }

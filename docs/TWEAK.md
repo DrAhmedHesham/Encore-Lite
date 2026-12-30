@@ -229,6 +229,7 @@ the other, and these have to pass:
 - `tweak/tests/classic_fixups.py FOLDER`: programs in the older `LC_DYLD_INFO` format have the same pointers after the conversion, as Apple's
   `dyld_info` reads them.
 - `tweak/tests/relocate.py`: the paths of the libraries that are not in `/System` on rootful jailbreaks.
+- `tweak/tests/page_note.py`: what the App Store's page of an app says about patching.
 - `tweak/tests/waiting.py`: which apps `EncoreLaunch` holds back.
 - `tweak/tests/system17.py`: whatever patched and exported apps take from the libraries for iOS 17.0 to 17.3 is in them.
 - `tweak/tests/parity_metallib.py`: every shader library, byte for byte, and that those marked iOS 16.7 until 0.5.5 come out right when they are done again.

@@ -32,6 +32,7 @@ def main():
     jobs.append(('iOS 15', ['system15.py']))
     jobs.append(('iOS 15 fixture waiting', ['fixture_waiting.py']))
     jobs.append(('update list', ['update_list.py']))
+    jobs.append(('page note', ['page_note.py']))
     jobs.append(('IPA files', ['ipa_files.py']))
     jobs.append(('iOS 17', ['system17.py']))
     jobs.append(('decryption and text', ['decrypt_and_text.py']))
