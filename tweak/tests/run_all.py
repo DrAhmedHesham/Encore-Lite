@@ -43,6 +43,7 @@ def main():
     jobs.append(('unavailable', ['unavailable.py']))
     jobs.append(('left out by the store', ['left_out.py']))
     jobs.append(('names that moved', ['moved_names.py']))
+    jobs.append(('caches of generic types', ['generic_caches.py']))
     jobs.append(('a question asked elsewhere', ['asked_elsewhere.py']))
 
     def run(job):

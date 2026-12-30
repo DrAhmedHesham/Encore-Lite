@@ -350,8 +350,13 @@ size_t encore_give_caches(Bytes &d) {
         if (flags >> 24 & 0xff) return;                                 // packs: these have more in between, and their own way (packs.cpp)
         at += (uint64_t)(flags >> 8 & 0xff) * 12;                       // conditional requirements
         if (flags >> 16 & 1) { if (!read(at, count) || count > 4096) return; at += 4 + 8ULL * count; }   // resilient witnesses
-        uint32_t instantiator, cache;                                   // sizes, instantiator, cache
-        if (read(at + 4, instantiator) && read(at + 8, cache) && !cache) empty.insert(at + 8);
+        // Sizes, instantiator, cache. What only looks like a conformance has numbers here: in Epic's MyChart the count of a list was written over.
+        uint32_t sizes, instantiator, cache;
+        if (!read(at, sizes) || !read(at + 4, instantiator) || !read(at + 8, cache) || cache) return;
+        const uint64_t function = at + 4 + (uint64_t)(int64_t)(int32_t)instantiator;
+        if (instantiator && (function & 3 || function < code.address || function >= code.address + code.size)) return;
+        if (!(sizes & 0xffff) || (sizes & 0xffff) > 0x4000) return;     // a table has at least the conformance itself
+        empty.insert(at + 8);
     };
     auto type = [&](uint64_t record) {
         uint32_t flags, cache; if (!read(record, flags) || !(flags & 0x80)) return;                     // generic

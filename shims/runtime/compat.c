@@ -858,7 +858,7 @@ static int enc_set_override(const uint32_t *code) {
     return 0;
 }
 
-// swift_getTypeByMangledName itself. libswiftCore exports it since iOS 15.4 or so: on 15.0 to 15.3 there is no name to ask for, and without it no newer
+// swift_getTypeByMangledName itself. libswiftCore exports it since iOS 15.4: on 15.0 to 15.3 there is no name to ask for, and without it no newer
 // type name could be read there (issues 205, 208, 212 and 218). The functions around it call it before anything else, so it is where
 // the first call of all three of them goes.
 static void *enc_first_call(const uint32_t *code) {
