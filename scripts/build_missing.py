@@ -473,7 +473,7 @@ def compile_objects(work, modern=False, ios15=False):
        extra=('-import-objc-header', str(SRC / 'frameworks/AuthenticationServices.h')))
     if not modern:
         framework_sources = [('Charts', 'Charts', cat), ('ChartsScroll', 'Charts', cat), ('ChartsPlots', 'Charts', cat), ('AppShortcuts', 'AppIntents', cat),
-                             ('CameraCapture', '_AVKit_SwiftUI', cat), ('LockedCamera', 'LockedCameraCapture', desk), ('ExportStates', 'AVFoundation', cat),
+                             ('CameraCapture', '_AVKit_SwiftUI', cat), ('LockedCamera', 'LockedCameraCapture', desk), ('ExportStates', 'AVFoundation', cat), ('GenericResults', 'WidgetKit', cat),
                              ('PhotosPicker', 'PhotosUI', cat), ('FoundationText', 'Foundation', desk), ('FoundationMore', 'Foundation', desk), ('Recurrence', 'Foundation', desk)]
         if ios15:
             framework_sources = [e for e in framework_sources if e[0] not in ('Charts', 'ChartsScroll', 'ChartsPlots', 'AppShortcuts')]

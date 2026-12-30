@@ -719,7 +719,7 @@ In the patcher:
   caller names in `x0`, which the stand-in does not know, so the caller went on with what was in that memory. `CameraCaptureIntent.appContext` is such a function: Leica LUX
   released its "context" in the first second (issues 90 and 237), and so did Halide. The real ones were in the library already, without Apple's names (`shims/intents/aliases.txt`).
   `WidgetInfo.widgetConfigurationIntent(of:)` was another: Muse ended for people with a widget of it on the Home Screen (issue 255). Of 503 stand-ins in the logs of both test phones,
-  five have such a result; `ExportStates.swift` has three of them now, and the other two (`Iterable`, `XPCDictionary`) are left.
+  five have such a result; `GenericResults.swift` and `ExportStates.swift` have three of them now, and the other two (`Iterable`, `XPCDictionary`) are left.
 - **`LockedCameraCapture`** (iOS 18): camera apps ask at launch what their camera on the Lock Screen has left for them, and the call led to address 0 (Blackmagic Camera, issue 37).
   `LockedCamera.swift` answers that there is nothing.
 - **Shaders of apps for iOS 26** read textures through `air.get_read_sampler`, which iOS 16's compiler does not know ("Encountered unlowered function call"). `lowerReads` in
