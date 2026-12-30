@@ -560,6 +560,7 @@ static Bytes contentOf(const Change &c) { return c.stored ? readFile(c.stored) :
 static void keep(Change &c, NSString *folder) {
     c.stored = [folder stringByAppendingPathComponent:c.path];
     makeFolder(c.stored.stringByDeletingLastPathComponent);
+    encore_keep_link_data(c.data);
     writeFile(c.stored, c.data.data(), c.data.size(), nullptr); Bytes().swap(c.data);
 }
 
@@ -594,6 +595,7 @@ static std::vector<Change> rewriteApp(NSString *app, const RewriteSettings &sett
                                       std::set<std::string> *embedded, bool again = false, NSString *folder = nil) {
     std::vector<Change> changes;
     auto changed = [&](NSString *rel, Bytes data, Signing signing) {
+        encore_keep_link_data(data);
         changes.push_back({rel, std::move(data), signing});
         if (folder) keep(changes.back(), folder);
     };

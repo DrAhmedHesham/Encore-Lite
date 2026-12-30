@@ -102,6 +102,9 @@ std::vector<std::string> encore_loads(const Bytes &commands);
 std::set<std::string> encore_required(const Bytes &original);
 // Whether this system, as it is, lacks something the image cannot start without. Also of an encrypted one.
 bool encore_lacks(const Bytes &original, ExportSource &exports);
+// ldid puts the signature where the names of symbols end. A protected library without symbols has tables behind that place, and lost its exports to the
+// signature (VRChat, issue 119): its empty table of names is put behind the last one then.
+void encore_keep_link_data(Bytes &d);
 // Whether the program has one of the libraries whose questions for the version are answered by who asks, and no such question of its own: clang's
 // ___isPlatformVersionAtLeast is one function for all of an app's programs, the first that has it (Chick-fil-A).
 bool encore_asks_elsewhere(const Bytes &original);

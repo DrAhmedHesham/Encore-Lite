@@ -669,7 +669,7 @@ Found for 0.6.5:
 In the patcher:
 
 - **A cache was written over a constant.** `encore_give_caches` finds conformances by what they are made of, and took `{20, 41}` for one: MyChart then asked for
-  5 PB for its list. The function in it has to be code now. `tweak/tests/generic_caches.py`.
+  petabytes for its list. The function in it has to be code now. `tweak/tests/generic_caches.py`.
 - **Names that moved.** `NSPort` and `NSMachPort` are in CoreFoundation since iOS 16. They were nothing on iOS 15, where Foundation has them, and nine of 28 apps had threads
   without a run loop. A name is taken from whichever library of the app has it. `tweak/tests/moved_names.py`.
 - **A question asked elsewhere.** clang's `___isPlatformVersionAtLeast` is one function for all programs of an app. With swift-perception in the program and the function from

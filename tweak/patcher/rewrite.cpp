@@ -899,6 +899,22 @@ bool encore_lacks(const Bytes &original, ExportSource &sys) {
     return false;
 }
 
+void encore_keep_link_data(Bytes &d) {
+    if (!encore_is_macho(d)) return;
+    uint64_t symbols = 0, end = 0;
+    auto table = [&](uint64_t offset, uint64_t size) { if (offset && size && offset + size <= d.size()) end = std::max(end, offset + size); };
+    eachCommand(d, [&](uint32_t cmd, uint32_t size, uint64_t at) {
+        auto word = [&](uint64_t k) { return (uint64_t)load<uint32_t>(d, at + k); };
+        if (cmd == 2) { symbols = at; table(word(8), word(12) * 16); }
+        else if (cmd == 0xB) table(word(56), word(60) * 4);                                             // indirect symbols
+        else if ((cmd & 0x7fffffff) == 0x22) for (uint64_t k = 8; k < 48; k += 8) table(word(k), word(k + 4));      // the older format of fixups
+        else if (size == 16 && (cmd == 0x1E || cmd == 0x26 || cmd == 0x29 || cmd == 0x2B || cmd == 0x2E || cmd == 0x80000033 || cmd == 0x80000034)) table(word(8), word(12));
+    });
+    if (!symbols) return;
+    const uint64_t names = load<uint32_t>(d, symbols + 16), length = load<uint32_t>(d, symbols + 20);
+    if (names + length < end && !load<uint32_t>(d, symbols + 12)) { store<uint32_t>(d, symbols + 16, (uint32_t)end); store<uint32_t>(d, symbols + 20, 0); }
+}
+
 bool encore_asks_elsewhere(const Bytes &original) {
     if (!containsPerception(original) && !containsIntrospect(original)) return false;
     try {
