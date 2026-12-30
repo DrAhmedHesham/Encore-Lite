@@ -22,6 +22,8 @@ BORROWED = [
     ('EncorePicture', 'Transferable', '7SwiftUI5ImageV', '16CoreTransferable0E0AA'),        # iOS 15 only
     ('EncoreDate', 'Strideable', '10Foundation4DateV', 'SxAA'),                           # these too
     ('EncoreAttributes', 'Hashable', '10Foundation18AttributeContainerV', 'SHAA'),
+    ('EncoreTime', 'Hashable', 'So6CMTimea', 'SH9CoreMedia'),
+    ('EncoreTimeRange', 'Hashable', 'So11CMTimeRangea', 'SH9CoreMedia'),
     ('EncoreFloatFormat', 'RegexComponent', '10Foundation24FloatingPointFormatStyleVyx', 'G17_StringProcessing14RegexComponentAA'),
     ('EncoreUUID', 'Comparable', '10Foundation4UUIDV', 'SLAA'),
     ('EncoreAnimation', 'Hashable', '7SwiftUI9AnimationV', 'SHAA'),
@@ -120,7 +122,7 @@ def compile_objects(work, modern=False, ios15=False):
                 found = re.match(r'protocol conformance descriptor for (?:<\w+ .*?> )?EncoreBorrowed\.(\w+)(?:<\w+>)? : \w+\.(\w+) in ', line)
                 if found:
                     records[found.groups()] = label
-            active = [e for e in BORROWED if e[0] not in (('EncoreRenderer', 'EncoreKeyboardMode') if ios15 else ('EncorePicture', 'EncoreDate', 'EncoreAttributes', 'EncoreFloatFormat'))]
+            active = [e for e in BORROWED if e[0] not in (('EncoreRenderer', 'EncoreKeyboardMode') if ios15 else ('EncorePicture', 'EncoreDate', 'EncoreAttributes', 'EncoreFloatFormat', 'EncoreTime', 'EncoreTimeRange'))]
             for stand_in, protocol, kind, conforms in active:
                 ours, real = records[stand_in, protocol], '_$s' + kind + conforms + 'Mc'
                 pointer = pointers.setdefault('_$s' + re.sub(r'([CV])yx$', r'\1', kind) + 'Mn', 'l_borrowed_%d' % len(pointers))

@@ -744,6 +744,14 @@ In the patcher:
 - **`STRICT` tables on iOS 15.0 to 15.3.** SQLite there is 3.36.0, and the word came with 3.37 (iOS 15.4 has 3.37.0). Claude makes its database that way after signing in, tries again in memory
   when that fails, and then ends itself with "In-memory database could not be created" (issues 263, 265 and 268). `StrictTables.c` stands before `sqlite3_prepare`, `_v2`, `_v3` and
   `sqlite3_exec` and, where SQLite is older, puts spaces in place of the word. `tests/mobile/StrictTables.c`.
+- **A conformance the SDK has already is left out without an error.** `Gradient` is a shape style since iOS 16, and `_ShapeView<Rectangle, Gradient>` does not exist without that: Swift ends the
+  app when it asks for the type. ChatGPT's list of chats has such a view at its lower edge, so it ended after login, at the sidebar and at older chats (issues 258, 260 and 268), on all of iOS 15.
+  `Public16.swift` had said it since 0.6.0, but the compiler takes a second declaration for a mistake, warns (the warnings are off) and writes nothing. It is written for a stub of the type now
+  (`GradientStyle15.swift`, `stub/SwiftUI15.swift`). `CMTime` and `CMTimeRange` as `Hashable` were lost the same way; C types go through `Borrowed.swift`.
+  `check_lite_ios15.py` looks for every conformance that is written down in `shims/older15`.
+- **Gradients on iOS 15 make their own view.** A style that only has `_apply` for a gradient draws nothing there: `Color.blue.gradient`, and linear, radial, elliptical and angular gradients of
+  one, were empty places until 0.6.7. `EncoreDrawnStyle` hands the view to the style of iOS 15 that it stands for. `SeparatorShapeStyle` is inside of iOS 15's SwiftUI already, and empty: apps
+  get ours (`forced.txt`). `tests/mobile/Styles15.swift` shows all of them.
 - **The A12 gets no segment of ours.** Since 0.6.0 the patcher puts what replaces newer instructions into a segment of its own (`processor.cpp`). Muse, Coolapk and Netflix ended at once on
   the iPhone XS, XS Max and XR (issues 228, 231 and 259; probably 262 and a comment on 37): Muse and Coolapk get that segment for a single instruction, and Netflix ended inside the library
   that has it. No other chip was reported. The A12 is the only one that lacks an instruction and has the processor's own check of code pages, which is taken for the reason; there was no

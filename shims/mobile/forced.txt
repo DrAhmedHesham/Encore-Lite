@@ -119,3 +119,9 @@ _sqlite3_prepare
 _sqlite3_prepare_v2
 _sqlite3_prepare_v3
 _sqlite3_exec
+_$s7SwiftUI19SeparatorShapeStyleVAA0dE0AAMc
+_$s7SwiftUI19SeparatorShapeStyleVAA0dE0AAWP
+_$s7SwiftUI19SeparatorShapeStyleVACycfC
+_$s7SwiftUI19SeparatorShapeStyleVMa
+_$s7SwiftUI19SeparatorShapeStyleVMn
+_$s7SwiftUI19SeparatorShapeStyleVN
