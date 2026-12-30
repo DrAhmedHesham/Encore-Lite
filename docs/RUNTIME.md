@@ -753,7 +753,7 @@ In the patcher:
   `check_lite_ios15.py` looks for every conformance that is written down in `shims/older15`.
 - **Gradients on iOS 15 make their own view.** A style that only has `_apply` for a gradient draws nothing there: `Color.blue.gradient`, and linear, radial, elliptical and angular gradients of
   one, were empty places until 0.6.7. `EncoreDrawnStyle` hands the view to the style of iOS 15 that it stands for. `SeparatorShapeStyle` is inside of iOS 15's SwiftUI already, and empty: apps
-  get ours (`forced.txt`). `tests/mobile/Styles15.swift` shows all of them.
+  get ours (`shims/older15/forced.txt`; iOS 16's own is fine). `tests/mobile/Styles15.swift` shows all of them.
 - **The A12 gets no segment of ours.** Since 0.6.0 the patcher puts what replaces newer instructions into a segment of its own (`processor.cpp`). Muse, Coolapk and Netflix ended at once on
   the iPhone XS, XS Max and XR (issues 228, 231 and 259; probably 262 and a comment on 37): Muse and Coolapk get that segment for a single instruction, and Netflix ended inside the library
   that has it. No other chip was reported. The A12 is the only one that lacks an instruction and has the processor's own check of code pages, which is taken for the reason; there was no
