@@ -28,3 +28,23 @@ extension AVAssetExportSession {
         }
     }
 }
+
+// A property that is loaded already, without waiting (iOS 16.4).
+extension AVAsynchronousKeyValueLoading {
+    @_silgen_name("$sSo29AVAsynchronousKeyValueLoadingP12AVFoundationE5value2ofqd__AC15AVAsyncPropertyCyxqd__G_tKlF")
+    public func encoreLoadedValue<T>(of property: AVAsyncProperty<Self, T>) throws -> T {
+        switch status(of: property) {
+        case .loaded(let value): return value
+        case .failed(let error): throw error
+        default: throw AVError(.unknown)
+        }
+    }
+}
+
+// Functions with a generic result, which a stand-in that returns zero does not write: the caller goes on with what is in that memory. iOS keeps
+// no intent for a widget before 17, and has no controls before 18. Muse ended as its first page opened, for people with a widget of it on the
+// Home Screen (issue 255).
+@_silgen_name("$s9WidgetKit0A4InfoV25widgetConfigurationIntent2ofxSgxm_t10AppIntents0aeF0RzlF")
+public func encoreNoWidgetIntent<Intent>(of type: Intent.Type) -> Intent? { nil }
+@_silgen_name("$s9WidgetKit11ControlInfoV19configurationIntent2ofxSgxm_t10AppIntents0c13ConfigurationF0RzlF")
+public func encoreNoControlIntent<Intent>(of type: Intent.Type) -> Intent? { nil }

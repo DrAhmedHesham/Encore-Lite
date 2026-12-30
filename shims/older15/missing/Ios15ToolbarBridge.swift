@@ -15,11 +15,19 @@ final class EncoreToolbarBox<Base: ToolbarContent>: EncoreToolbarContentBase {
     override func make(_ content: _GraphValue<EncoreToolbarItemsContent>,
                        _ inputs: _GraphInputs,
                        _ resolved: inout _ToolbarItemList) {
-        Base._makeContent(content: content[\.[EncoreToolbarKey<Base>()]], inputs: inputs, resolved: &resolved)
+        Base._makeContent(content: content[\.[EncoreToolbarKey(last: EncoreToolbarLast(base))]], inputs: inputs, resolved: &resolved)
     }
 }
 
-private struct EncoreToolbarKey<Base: ToolbarContent>: Hashable {}
+// The items are made once, for the type the content has then. What stands behind an `if` can be of another type later, and iOS 15 does not make
+// new items for that: those that are there keep the last value of their own type (Claude, issue 258).
+private final class EncoreToolbarLast<Base: ToolbarContent>: Hashable {
+    var base: Base
+    init(_ base: Base) { self.base = base }
+    static func == (a: EncoreToolbarLast, b: EncoreToolbarLast) -> Bool { a === b }
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+private struct EncoreToolbarKey<Base: ToolbarContent>: Hashable { let last: EncoreToolbarLast<Base> }
 
 @frozen public struct EncoreToolbarItemsContent: CustomizableToolbarContent {
     @usableFromInline nonisolated(unsafe) var storage: AnyObject
@@ -33,7 +41,8 @@ private struct EncoreToolbarKey<Base: ToolbarContent>: Hashable {}
     }
 
     fileprivate subscript<Base: ToolbarContent>(content: EncoreToolbarKey<Base>) -> Base {
-        (storage as! EncoreToolbarBox<Base>).base
+        if let box = storage as? EncoreToolbarBox<Base> { content.last.base = box.base }
+        return content.last.base
     }
 
     // The type is only in the value. SwiftUI hands over the attribute that holds it.
