@@ -5,6 +5,7 @@
 #import <UserNotifications/UserNotifications.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import "HapticPattern15.h"
 #include <dlfcn.h>
 #include <pthread.h>
 
@@ -313,6 +314,7 @@ static void installDelegates(void) {
 
 // ---- other frameworks ------------------------------------------------------------------------------------------------------------
 static void installOthers(void) {
+    installHapticPatternURL(objc_getClass("CHHapticPattern"));
     add("UNUserNotificationCenter", "setBadgeCount:withCompletionHandler:", ^(id self, NSInteger count, void (^done)(NSError *)) {
         dispatch_async(dispatch_get_main_queue(), ^{
             Class app = objc_getClass("UIApplication");
