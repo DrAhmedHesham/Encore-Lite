@@ -36,7 +36,7 @@ private struct EncoreToolbarKey<Base: ToolbarContent>: Hashable {}
         (storage as! EncoreToolbarBox<Base>).base
     }
 
-    // The type is only in the value. SwiftUI hands over the attribute that holds it, and AttributeGraph has it computed.
+    // The type is only in the value. SwiftUI hands over the attribute that holds it.
     nonisolated public static func _makeContent(content: _GraphValue<EncoreToolbarItemsContent>,
                                                 inputs: _GraphInputs,
                                                 resolved: inout _ToolbarItemList) {
@@ -47,7 +47,8 @@ private struct EncoreToolbarKey<Base: ToolbarContent>: Hashable {}
     public var body: Never { return fatalError() }
 }
 
-@_silgen_name("encore_graph_value") private func encoreGetGraphValue(_ attribute: UInt32, _ type: Any.Type) -> UnsafeRawPointer
+// ../runtime/SettledValue.c
+@_silgen_name("encore_settled_value") private func encoreGetGraphValue(_ attribute: UInt32, _ type: Any.Type) -> UnsafeRawPointer
 
 private func graphValue<Value>(_ value: _GraphValue<Value>) -> Value {
     precondition(MemoryLayout<_GraphValue<Value>>.size == 4)
