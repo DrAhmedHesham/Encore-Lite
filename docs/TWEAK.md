@@ -41,7 +41,8 @@ with a higher reported firmware version reach the check. On another iOS Sileo ma
    since Encore Lite, are as the App Store delivered them and require iOS 17 to 27, and updates of patched apps, and for each: decrypts a copy, asks this system which imports it lacks, rewrites the
    binaries and shader libraries, signs them, keeps the originals and replaces the files. A failure is tried three times.
 3. `EncoreCellular` ([source](../tweak/cellular/EncoreCellular.m)), in CommCenter, keeps apps with extensions of kinds iOS 16 does not know from
-   ending the service that runs the modem. On RootHide, tweak injection has to be on for CommCenter.
+   ending the service that runs the modem. On RootHide, tweak injection has to be on for CommCenter. iOS 15 and 17 do not need it: `postinst` removes
+   it there, so nothing of the package is loaded into CommCenter.
 4. `EncoreApps16` and the smaller libraries provide what the apps ask for. `widget-memory` raises the widgets' memory limit. iOS sets its own again
    whenever it wakes a widget, so the limits are read every 50 ms; processes are listed only after one was started (issue 136). On RootHide it is signed
    with entitlements of its own ([widget-memory.plist](../tweak/package/widget-memory.plist)): without them it runs in an app's sandbox and sees no widget.
