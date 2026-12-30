@@ -663,7 +663,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     };
     auto missingHere = [&](const Import &e, const std::string &leaf, bool overlay) {
         const std::string &path = e.library, &n = e.name;
-        if (overlay || absentFramework(path) || kUnmapped.count(leaf) || known(found.missing, leaf, n) ||
+        if (overlay || absentFramework(path) || (kUnmapped.count(leaf) && !sys.listed(path)) || known(found.missing, leaf, n) ||
             unavailable(path, leaf, found, sys) || S.catalog.count(leaf + "\t" + n)) return true;
         return isSystem(path) && sys.listed(path) && !sys.has(path, n) &&
                !S.splitOverlaySymbols.count(n);
@@ -677,6 +677,8 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         if (sys.listed(path) ? sys.has(path, n) : !(known(found.missing, leaf, n) || unavailable(path, leaf, found, sys))) return "";
         // iOS 18 split SwiftUI in two. Xcode links the half through the whole, other tools name it directly.
         if (encore_library_leaf(path) == "SwiftUICore" && sys.has(kSwiftUI, n)) return kSwiftUI;
+        // iOS 26 moved UIKit-bridged SwiftUI protocols (such as UITraitBridgedEnvironmentKey) from SwiftUI to UIKit.
+        if (leaf == "UIKit" && sys.has(kSwiftUI, n)) return kSwiftUI;
         // iOS 26 moved the plain types of CoreLocation, such as CLLocation, to a framework of their own.
         if (leaf == "_LocationEssentials" && sys.has(kCoreLocation, n)) return kCoreLocation;
         if (starts(n, "_$s")) for (auto &o : sys.overlays()) if (sys.has(o, n)) return o;
