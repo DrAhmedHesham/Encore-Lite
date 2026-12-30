@@ -348,7 +348,7 @@ def main():
                 objects[name] = out
                 print('salvaged', name, count, 'names;', left_out, 'declarations left out')
     views = OUT / 'EncoreViews_own.o'; views.write_bytes(objects['EncoreViews'].read_bytes()); objects['EncoreViews'] = views      # the other is kept for next time
-    compat_symbols.keep_system_names(views)
+    compat_symbols.keep_system_names(views, compat_symbols.SYSTEM_NAMES['views.o'])
     aliases = dict(reversed(l.split()) for l in (SHIMS / 'mobile/aliases.txt').read_text().splitlines() if l.strip())      # source -> name
     # Our type for a variadic one of iOS 18, under its names (compat/Resolvers17.s has the function that goes with it).
     ours, theirs = '_$s10AppIntents27EncoreResolverSpecificationV', '_$s10AppIntents28ResolverSpecificationBuilderO0D0V'

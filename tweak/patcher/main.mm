@@ -2404,7 +2404,7 @@ int main(int argc, char **argv) {
                 return 0;
             }
             if ([command isEqual:@"chain"] && argc == 4) {      // tweak/tests/classic_fixups.py
-                Bytes b = encore_chain_fixups(readFile(args[2])); writeFile(args[3], b.data(), b.size(), nullptr);
+                Bytes b = encore_chain_fixups(readFile(args[2])); encore_keep_link_data(b); writeFile(args[3], b.data(), b.size(), nullptr);
                 return 0;
             }
             // What exportApp does with the decrypted copy, for tweak/tests/standalone.py: copy, IPA, data, folder of the libraries, tbds, findings.

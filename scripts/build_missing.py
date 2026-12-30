@@ -392,13 +392,13 @@ def compile_objects(work, modern=False, ios15=False):
             # Regular expressions, and the recognition of characters and words: Apple's own sources.
             import ios15_swift
             objects += ios15_swift.objects()
-            # The frameworks that iOS 15 does not have at all: every type is there, and does nothing.
-            import inert_module
-            for obj in inert_module.objects():
-                copy = work / ('inert-' + obj.name)
-                copy.write_bytes(obj.read_bytes())
-                target_platform(copy)
-                objects.append(copy)
+        # The frameworks that this iOS does not have at all: every type is there, and does nothing.
+        import inert_module
+        for obj in inert_module.objects(inert_module.MODULES if ios15 else inert_module.NEWER):
+            copy = work / ('inert-' + obj.name)
+            copy.write_bytes(obj.read_bytes())
+            target_platform(copy)
+            objects.append(copy)
         sw('EncoreStoreKitMore', ['storeui/StoreKitMore.swift'], 'storekit-more.o', 'StoreKit', extra=checks_off + overlay_off)
         c('swiftui/Symbols.s', clang + desk, False, name='swiftui-symbols.o')
         c('swiftui/Styles.s', clang + desk, False, name='swiftui-styles.o')

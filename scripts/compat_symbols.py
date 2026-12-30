@@ -29,9 +29,9 @@ SYSTEM_NAMES = {'views.o': [b'_$s7SwiftUI4ViewPAAE19highPriorityGesture_9includi
                 'swiftui.o': [b'_$s7SwiftUI4ViewPAAE12drawingGroup6opaque9colorModeQrSb_AA014ColorRenderingH0OtF']}
 
 
-def keep_system_names(obj):
+def keep_system_names(obj, names=None):
     """Rename the object's own uses of SYSTEM_NAMES, which shims/mobile/SystemGesture.c leads to SwiftUI."""
-    names = SYSTEM_NAMES[Path(obj).name]
+    names = names or SYSTEM_NAMES[Path(obj).name]
     data = bytearray(Path(obj).read_bytes())
     offset, count = 32, struct.unpack_from('<I', data, 16)[0]
     for _ in range(count):
