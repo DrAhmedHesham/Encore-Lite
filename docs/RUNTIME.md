@@ -659,10 +659,25 @@ Found for 0.6.5:
   Sports). `tests/mobile/ExistentialNames.c`.
 - **Our own views without a conformance.** `SystemGesture.c` gives the library SwiftUI's own `highPriorityGesture` and `drawingGroup` back. The linker read the
   description of the result from the code, past the slot that is put right, and `swift_getOpaqueTypeConformance` answered nothing (Waze on iOS 15).
-  `build_mobile.py` checks that it is read from the `__got`.
+  `build_mobile.py` checks that it is read from the `__got`, and `compat_symbols.check_system_names()` that the object that has the replacement was renamed. Without
+  that it asks for its own replacement and SwiftUI goes down without end: three functions in turn and nothing of ours in the crash report (ChatGPT, McDonald's,
+  JetBlue, Airbnb).
+- **An enum that iOS lacks** is asked which case a value has. The empty tuple, which stands for any missing type, has no function for that, and the call went into the
+  data behind it (Clear's widget, `NWPath.LinkQuality`). `MissingFunctions.c` gives enums a description that answers with a case nobody has.
 - **Shader effects in a drawing group** (issue 217): a group is painted without the screen, where a `UIView` becomes a yellow sign. The effects are pictures in there.
 - **`Section.create`** is taken in the layout of iOS 17 also when the app links it like any other function (issues 198 and 215).
 - **`FoundationModels`** (iOS 26) is there on iOS 15 and 16 and says that this iPhone has no model (Moss & Stone, issue 215). `inert_module.py` writes it.
+- **The kernel ends whoever makes a mistake with memory or ports**, if it counts as part of iOS, and `platform-application`, which changed apps are signed with, makes an
+  app count as that. An App Store app only gets an error. `vm_deallocate` over a gap ended Quora after a second and PorscheCN after six (issue 118), a reply that does not
+  fit ended Netflix. Quora left no crash report: Crashlytics takes the exception, and iOS calls the end voluntary. Its own record is in the app's
+  `Library/Caches/com.crashlytics.data`. `KernelGuards.h` turns this off for the app, in the library and in `EncoreUIKit16`, which starts before the app's own libraries.
+- **`tag(_:)` and `task(name:)` in apps for iOS 26.** SwiftUI's code for them is compiled into the app and chooses between a new type and the old ones. In an app for iOS 26
+  the choice is made when it is compiled, but the function that tells the type of the result still asks for the version when the app runs, and was told the truth: a value of
+  the new type was read as the old one. AFM Sandbox ended, and tags of tabs and pickers came from the wrong place. `in_newer_type` in `Availability.c` says yes there, for
+  programs whose own `LC_BUILD_VERSION` says so. `_TaskModifier2` also has the fields of `_TaskModifier` now.
+- **`SpatialEventGesture`** (iOS 18, one touch) for Meniscus, **`OSAllocatedUnfairLockFlags`** (iOS 18) for Netflix.
+- **A scroll view's own recognizer** as a `UIGestureRecognizerRepresentable` keeps its delegate and its place; UIKit throws otherwise (Claude, issue 227).
+- **The watt** is unknown to iOS 15's HealthKit, which throws: a joule in a second there (Muse, issue 220).
 - **`forwardsItself` asks once.** GOAT's Embrace SDK wraps the delegate of a `URLSession` and asks for its target while we ask it.
 - **`std::to_chars`** for floating point (iOS 16.3), `UICommand` with a subtitle, `SerialExecutor.asUnownedSerialExecutor`, `UITextSelectionDisplayInteraction` (Termius,
   issues 168 and 177), and on iOS 15 `UIImage` with a variable value and `UIBarButtonItem` with a target and a menu.
@@ -670,7 +685,8 @@ Found for 0.6.5:
 In the patcher:
 
 - **A cache was written over a constant.** `encore_give_caches` finds conformances by what they are made of, and took `{20, 41}` for one: MyChart then asked for
-  petabytes for its list. The function in it has to be code now. `tweak/tests/generic_caches.py`.
+  petabytes for its list. The function in it has to be code now. The size of the table says nothing: it is 0 in nine of ten real ones, where the table is as large as
+  the protocol says, and a first version of this check left those out (Claude ended on iOS 15). `tweak/tests/generic_caches.py`.
 - **Names that moved.** `NSPort` and `NSMachPort` are in CoreFoundation since iOS 16. They were nothing on iOS 15, where Foundation has them, and nine of 28 apps had threads
   without a run loop. A name is taken from whichever library of the app has it. `tweak/tests/moved_names.py`.
 - **A question asked elsewhere.** An app may leave clang's `___isPlatformVersionAtLeast` to iOS, which tells the truth. With swift-perception in it, the program made one

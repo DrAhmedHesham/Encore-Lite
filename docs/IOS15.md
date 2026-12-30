@@ -26,7 +26,7 @@ On an iPhone 6s (A9) with iOS 15.8.8, palera1n rootless, signed in to the App St
 
 On an iPhone X with iOS 15.6 (19G71, RootHide), with the version this began as: Lightroom reaches its login, SoundCloud plays, AIDA64 and Amazon work, and `encore-patch restore` puts the original files back byte for byte.
 
-iOS 15.0 was not tested on a phone. What the library, the hooks and the patcher take from the system was compared with the files of iOS 15.0 (19A346): all of it is there, except two functions of the Swift runtime that the library brings ([Unique.c](../shims/older15/runtime/Unique.c)). Rootful jailbreaks were not tested on iOS 15 either, nor was buying an app that the account never had: that asks for a fingerprint.
+iOS 15.0 to 15.5 were not tested on a phone. What 15.0 to 15.3 lack was imitated on 15.8.8: with the name of the hidden type lookup blanked in the library, Claude and Gemini ended as users of 15.2 and 15.3.1 reported, and with 0.6.6 they open. What the library, the hooks and the patcher take from the system was compared with the files of iOS 15.0 (19A346): all of it is there, except two functions of the Swift runtime that the library brings ([Unique.c](../shims/older15/runtime/Unique.c)). Rootful jailbreaks were not tested on iOS 15; buying apps that the account never had works, with the password for free apps switched off.
 
 That an app opens does not say that all of it works. What is simpler than on iOS 16:
 
