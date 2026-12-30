@@ -394,6 +394,9 @@ PLATFORM_ASKS, PLATFORM_ANSWERS = '___isPlatformVersionAtLeast', '_encore_platfo
 SECTION_CREATE = '_$s7SwiftUI7SectionV6create10isExpanded7content6header6footerACyxq_q0_GAA7BindingVySbGSg_q_xq0_tFZ'
 
 
+NEWER_TYPES = {'_$s7SwiftUI24_TagTraitWritingModifierVMa', '_$s7SwiftUI14_TaskModifier2VMa', '_$s7SwiftUI19_TaskValueModifier2VMa'}
+
+
 def contains_introspect(data):
     """Whether SwiftUIIntrospect is linked into this program, or it is that framework."""
     return b'\0SwiftUIIntrospect\0' in data and b'\0PlatformViewVersion\0' in data
@@ -587,15 +590,18 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         struct.pack_into('<II', data, 16, ncmds + len(added_paths),
                          sizeofcmds + len(lc_block))
 
-    own_name, off = None, 32                                 # this library's own name
+    own_name, off, built_for = None, 32, 0                   # this library's own name
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from('<II', original, off)
         if cmd == 0xD:
             start = off + struct.unpack_from('<I', original, off + 8)[0]
             own_name = macho.lib_leaf(original[start:original.index(b'\0', start)].decode('utf-8', 'replace'))
+        elif cmd == 0x32:                                    # LC_BUILD_VERSION
+            built_for = struct.unpack_from('<I', original, off + 12)[0] >> 16
         off += cmdsize
     # SwiftUI's own code for a Section, compiled into this program, asks for the version too (Availability.c).
-    makes_sections = any(e['name'] == SECTION_CREATE for e in entries)
+    # In one for iOS 26 also its code for tag(_:) and task(name:).
+    asks_itself = any(e['name'] == SECTION_CREATE or built_for >= 26 and e['name'] in NEWER_TYPES for e in entries)
     # Imports the compat library wraps under a shorter name of its own: rename in place, then bind it there.
     for ent in entries:
         replacement = RENAMED_IMPORTS.get(ent['name']) if ent['fmt'] != 4 else None
@@ -603,7 +609,7 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         # newer SwiftUI that does not exist, while a widget's fallback loses the margins and background iOS 17 gave it.
         if ent['name'] == '__availability_version_check' and compat_path.endswith('/EncoreApps16.dylib') and not widget:
             replacement = '_encore_observation_check' if own_name in PERCEPTION else \
-                '_encore_perception_check' if makes_sections or contains_perception(original) or contains_introspect(original) else None
+                '_encore_perception_check' if asks_itself or contains_perception(original) or contains_introspect(original) else None
         if replacement and replacement in exports:
             start = ent['name_offset']
             data[start:start + len(ent['name'])] = replacement.encode().ljust(len(ent['name']), b'\0')
@@ -612,7 +618,7 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
 
     hits = collections.Counter()
     # clang's function that asks for the version, where the program leaves it to iOS: swift-perception made the wrong registrar (Chick-fil-A).
-    if PLATFORM_ANSWERS in exports and (makes_sections or contains_perception(original) or contains_introspect(original)):
+    if PLATFORM_ANSWERS in exports and (asks_itself or contains_perception(original) or contains_introspect(original)):
         for ent in macho.parse_imports(data)['entries']:
             if ent['name'] == PLATFORM_ASKS:
                 start = ent['name_offset']

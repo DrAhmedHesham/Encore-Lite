@@ -104,6 +104,13 @@ const std::set<std::string> kPerception = {"Perception", "PerceptionCore"};
 bool containsPerception(const Bytes &d) {                    // swift-perception linked into this program
     return memmem(d.data(), d.size(), "\0_PerceptionRegistrar", 22) && memmem(d.data(), d.size(), "\0PerceptionCore", 16);
 }
+// SwiftUI's code for tag(_:) and task(name:), compiled into a program for iOS 26: see in_newer_type in Availability.c.
+bool choosesNewerTypes(const Bytes &d, const std::vector<Import> &entries) {
+    uint32_t minimum = 0;
+    eachCommand(d, [&](uint32_t cmd, uint32_t, uint64_t at) { if (cmd == 0x32) minimum = load<uint32_t>(d, at + 12); });      // LC_BUILD_VERSION
+    return minimum >> 16 >= 26 && std::any_of(entries.begin(), entries.end(), [](const Import &e) {
+        return e.name == "_$s7SwiftUI24_TagTraitWritingModifierVMa" || e.name == "_$s7SwiftUI14_TaskModifier2VMa" || e.name == "_$s7SwiftUI19_TaskValueModifier2VMa"; });
+}
 const std::string kPlatformAsks = "___isPlatformVersionAtLeast", kPlatformAnswers = "_encore_platform_at_least";
 bool containsIntrospect(const Bytes &d) {                    // SwiftUIIntrospect linked into this program, or its own framework
     return memmem(d.data(), d.size(), "\0SwiftUIIntrospect", 19) && memmem(d.data(), d.size(), "\0PlatformViewVersion", 21);
@@ -356,7 +363,7 @@ size_t encore_give_caches(Bytes &d) {
         if (!read(at, sizes) || !read(at + 4, instantiator) || !read(at + 8, cache) || cache) return;
         const uint64_t function = at + 4 + (uint64_t)(int64_t)(int32_t)instantiator;
         if (instantiator && (function & 3 || function < code.address || function >= code.address + code.size)) return;
-        if (!(sizes & 0xffff) || (sizes & 0xffff) > 0x4000) return;     // a table has at least the conformance itself
+        if (!sizes || (sizes & 0xffff) > 0x4000) return;                // the first half is 0 where the table is as large as the protocol says (Claude)
         empty.insert(at + 8);
     };
     auto type = [&](uint64_t record) {
@@ -668,7 +675,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     std::string own;                                         // this library's own name
     eachCommand(data, [&](uint32_t cmd, uint32_t, uint64_t at) { if (cmd == LC_ID) own = encore_library_leaf(cstring(data, at + load<uint32_t>(data, at + 8))); });
     // SwiftUI's own code for a Section, compiled into this program, asks for the version too (Availability.c).
-    const bool makesSections = std::any_of(info.entries.begin(), info.entries.end(), [](const Import &e) { return e.name == kSectionCreate; });
+    const bool asksItself = choosesNewerTypes(data, info.entries) || std::any_of(info.entries.begin(), info.entries.end(), [](const Import &e) { return e.name == kSectionCreate; });
     for (auto &e : info.entries) {
         if (!eligible(e)) continue;
         auto it = kRenamed.find(e.name);
@@ -677,7 +684,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         // An app on iOS 16's SwiftUI told that its minimum is available would reach newer SwiftUI that is not there.
         if (e.name == "__availability_version_check" && !widget) {
             if (kPerception.count(own)) replacement = "_encore_observation_check";
-            else if (makesSections || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
+            else if (asksItself || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
             else continue;
         }
         if (!inExports(replacement)) continue;
@@ -689,7 +696,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     // clang puts the function that asks for the version into the program, or leaves it to iOS, which has one since 15 and tells the truth: the import has no library
     // then (-3, the first that anyone has). swift-perception in such a program made its own registrar where the app expects Observation's (Chick-fil-A).
     const std::string &asks = kPlatformAsks, &answers = kPlatformAnswers;
-    if (inExports(answers) && (makesSections || containsPerception(data) || containsIntrospect(data)))
+    if (inExports(answers) && (asksItself || containsPerception(data) || containsIntrospect(data)))
         for (auto &e : info.entries) {
             if (e.name != asks || e.format < 1 || e.format > 3) continue;
             memset(data.data() + e.nameOffset, 0, asks.size()); memcpy(data.data() + e.nameOffset, answers.data(), answers.size());
@@ -933,7 +940,7 @@ bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &S, const
     } catch (const std::runtime_error &) { return false; }
     try { for (auto &e : encore_parse_reexports(original)) info.entries.push_back(std::move(e)); } catch (const std::runtime_error &) {}
     if (S.lacksSpan && encore_loads_span(original)) return true;
-    if (S.compatExports.count(kPlatformAnswers) && (containsPerception(original) || containsIntrospect(original)))
+    if (S.compatExports.count(kPlatformAnswers) && (containsPerception(original) || containsIntrospect(original) || choosesNewerTypes(original, info.entries)))
         for (auto &e : info.entries) if (e.name == kPlatformAsks) return true;
     if (!unneeded(original, info.entries, sys).empty() || newerHooks(original, S.runtimeHooks)) return true;
     auto known = [](const std::map<std::string, std::unordered_set<std::string>> &m, const std::string &leaf, const std::string &n) {
