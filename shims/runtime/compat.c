@@ -470,6 +470,8 @@ static size_t enc_shape_prefix(const char *shape) {
     }
     return 0;
 }
+// `any Clock<Duration>.Type` has the same description but for its kind, 2: the type is that of a metatype, which holds other words (LINE).
+static int enc_shape_is_metatype(const void *shape, int unique) { return (((const uint32_t *)shape)[unique ? 0 : 1] & 0xff) == 2; }
 static const char *enc_shape_text(const void *shape, int unique) {     // {flags, text, ...}, one that is not unique has a cache in front
     const int32_t *text = (const int32_t *)shape + (unique ? 1 : 2);
     return (const char *)text + *text;
@@ -506,6 +508,7 @@ static const char *enc_plain_existentials(const char *name, size_t len, size_t *
             int32_t off; memcpy(&off, name + i + 1, 4);
             const char *text = enc_shape_text(name + i + 1 + off, c == 0x0a); const size_t prefix = enc_shape_prefix(text);
             good = prefix && enc_copy_name(out + at, text, prefix); at += prefix;
+            if (good && enc_shape_is_metatype(name + i + 1 + off, c == 0x0a)) { out[at++] = 'X'; out[at++] = 'p'; }
             int open = 1;
             for (i += 5; good && open;) {
                 if (i + 1 >= len) { good = 0; break; }
@@ -528,11 +531,12 @@ static const char *enc_plain_existentials(const char *name, size_t len, size_t *
 static const void *enc_plain_existential(const void *shape, int unique) {
     static const void *(*lookup)(const char *, size_t, const void *, const void *const *);
     if (!lookup) lookup = (const void *(*)(const char *, size_t, const void *, const void *const *))dlsym(RTLD_DEFAULT, "swift_getTypeByMangledNameInContext");
-    const char *text = enc_shape_text(shape, unique); const size_t prefix = enc_shape_prefix(text);
+    const char *text = enc_shape_text(shape, unique); size_t prefix = enc_shape_prefix(text);
     pthread_mutex_lock(&g_mangle_mu);
-    char *copy = prefix ? enc_alloc_near(text, prefix + 1) : NULL;
+    char *copy = prefix ? enc_alloc_near(text, prefix + 3) : NULL;
     pthread_mutex_unlock(&g_mangle_mu);
     if (!copy || !enc_copy_name(copy, text, prefix)) return NULL;
+    if (enc_shape_is_metatype(shape, unique)) { copy[prefix++] = 'X'; copy[prefix++] = 'p'; }
     copy[prefix] = 0;
     return lookup(copy, prefix, NULL, NULL);
 }
@@ -844,10 +848,33 @@ static int enc_set_override(const uint32_t *code) {
     return 0;
 }
 
+// swift_getTypeByMangledName itself. libswiftCore exports it since iOS 15.4 or so: on 15.0 to 15.3 there is no name to ask for, and without it no newer
+// type name could be read there (issues 205, 208, 212 and 218). The functions around it call it before anything else, so it is where
+// the first call of all three of them goes.
+static void *enc_first_call(const uint32_t *code) {
+    for (int i = 0; code && i < 64; i++) {
+        if ((code[i] & 0xfc000000) == 0x94000000) return (void *)(code + i + ((int32_t)(code[i] << 6) >> 6));      // bl
+        if ((code[i] & 0xfffff800) == 0xd65f0800 || (code[i] & 0xfffffc1f) == 0xd65f0000) break;                   // ret
+    }
+    return NULL;
+}
+static void *enc_type_by_name(void) {
+    void *known = old_sym("swift_getTypeByMangledName");
+    if (known) return known;
+    static const char *const callers[] = {"swift_getTypeByMangledNameInContext", "swift_getTypeByMangledNameInContextInMetadataState", "swift_getTypeByMangledNameInEnvironment"};
+    void *found = NULL; Dl_info here, there;
+    for (int i = 0; i < 3; i++) {
+        void *caller = old_sym(callers[i]), *called = enc_first_call(caller);
+        if (!called || (found && called != found) || !dladdr(caller, &here) || !dladdr(called, &there) || here.dli_fbase != there.dli_fbase) return NULL;
+        found = called;
+    }
+    return found;
+}
+
 __attribute__((constructor))
 static void encore_hook_mangled_names(void) {
     EncoreHookFunction hook = encoreHookFunction();
-    void *target = old_sym("swift_getTypeByMangledName");
+    void *target = enc_type_by_name();
     if (hook && target) hook(target, (void *)enc_hook_type_by_name, (void **)&g_enc_orig_type_by_name);
     else if (!enc_set_override(target)) os_log_error(OS_LOG_DEFAULT, "encore: newer type names cannot be read here");
     void *child = enc_follow_branch(old_sym("swift_reflectionMirror_recursiveChildMetadata"));

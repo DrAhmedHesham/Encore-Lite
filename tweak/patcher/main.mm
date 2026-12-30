@@ -113,9 +113,9 @@ static NSString *const kHelper = jailbreakPath(@"/usr/libexec/encore-lite/decryp
 // fetched on demand (not bundled) and cached beside it.
 static NSString *const kDecryptV5 = jailbreakPath(@"/usr/libexec/encore-lite/encore-decrypt");
 static NSString *const kHermesBin = jailbreakPath(@"/usr/libexec/encore-lite/hermes");
-static const char *const kHermesURL = "https://repo.px86.dev/encore-lite/hermes-arm64-2";
+static const char *const kHermesURL = "https://repo.px86.dev/encore-lite/hermes-arm64-3";
 // It runs as root, so only this one build of it is accepted. Change it together with the file on the server.
-static const char *const kHermesSHA256 = "4fe9815fb1fc01eca60f4b7a6033ffa5aae5f2e0773b48d51430e81f15790e73";
+static const char *const kHermesSHA256 = "a06ec2cd4f461cfaca462542a2c9094f7c62883a4a3960b97b351de233727d82";
 static NSString *const kDecryptLog = jailbreakPath(@"/var/log/encore-decrypt.log");
 #if TARGET_OS_OSX
 static NSString *const kSigner = @"/opt/homebrew/bin/ldid";                // tests
