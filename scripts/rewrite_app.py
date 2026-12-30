@@ -390,6 +390,7 @@ RENAMED_IMPORTS = {
 PERCEPTION = {'Perception', 'PerceptionCore'}
 
 
+PLATFORM_ASKS, PLATFORM_ANSWERS = '___isPlatformVersionAtLeast', '_encore_platform_at_least'
 SECTION_CREATE = '_$s7SwiftUI7SectionV6create10isExpanded7content6header6footerACyxq_q0_GAA7BindingVySbGSg_q_xq0_tFZ'
 
 
@@ -541,14 +542,17 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         # iOS 18 split SwiftUI in two. Xcode links the half through the whole, other tools name it directly.
         if macho.lib_leaf(path) == 'SwiftUICore' and name in ios16_exports(SWIFTUI):
             return SWIFTUI
-        return ios16_overlay_provider(name)
+        # What moved to another library that the program loads too (NSPort and NSMachPort, before iOS 16).
+        return ios16_overlay_provider(name) or next(
+            (lib for lib in ord_libs if not name.startswith('_$s') and lib not in (path, compat_path)
+             and lib.startswith(('/System/', '/usr/lib/')) and name in ios16_exports(lib)), None)
 
     needs_swiftui = False
     for ent in entries:
         prov = moved_provider(ent)
         if prov == SWIFTUI:
             needs_swiftui = True
-        elif prov and overlay_leaf_for_library(prov) not in reexport_overlays:
+        elif prov and overlay_leaf_for_library(prov) and overlay_leaf_for_library(prov) not in reexport_overlays:
             direct_overlays.add(overlay_leaf_for_library(prov))
 
     desired_libs = [compat_path]
@@ -607,6 +611,15 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
             forced = forced | {replacement}
 
     hits = collections.Counter()
+    # clang's function that asks for the version, where the program leaves it to iOS: swift-perception made the wrong registrar (Chick-fil-A).
+    if PLATFORM_ANSWERS in exports and (makes_sections or contains_perception(original) or contains_introspect(original)):
+        for ent in macho.parse_imports(data)['entries']:
+            if ent['name'] == PLATFORM_ASKS:
+                start = ent['name_offset']
+                data[start:start + len(PLATFORM_ASKS)] = PLATFORM_ANSWERS.encode().ljust(len(PLATFORM_ASKS), b'\0')
+                macho.set_import_ordinal(data, ent, compat_ord)
+                hits['platform'] += 1
+
     weak_missing = collections.Counter()
     weak_desc = []
     rehomed = []
