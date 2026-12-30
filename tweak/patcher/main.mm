@@ -1945,15 +1945,15 @@ static bool ownChoices() {
 }
 static int sUpdated = 0;                    // by themselves, since the last notification about that
 static void tellReady(const App &a, bool libraries = false) {
-    notify(a.identifier, [NSString stringWithFormat:ELText(@"%@ is ready", @"“%@”已准备就绪"), a.name],
+    notify(a.identifier, [NSString stringWithFormat:ELText(@"%@ is ready", @"“%@”已就绪"), a.name],
            libraries ? ELText(@"Its libraries were installed again.", @"已重新安装兼容库。")
-                     : ELText(@"It is patched and can be opened.", @"已打好补丁，现在可以打开 App。"));
+                     : ELText(@"It is patched and can be opened.", @"适配完成，现在可以打开 App。"));
 }
 static void tellFailure(const App &a, bool update, NSString *reason, bool again) {
-    NSString *title = update ? ELText(@"%@ was not updated", @"“%@”补丁更新失败") : ELText(@"%@ could not be patched", @"无法为“%@”打补丁");
+    NSString *title = update ? ELText(@"%@ was not updated", @"“%@”的适配方案更新失败") : ELText(@"%@ could not be patched", @"“%@”适配失败");
     notify(a.identifier, [NSString stringWithFormat:title, a.name],
            [NSString stringWithFormat:ELText(@"%@.%@%@", @"%@。%@%@"), ELReason(reason),
-            update && conditionOf(a) == Patched ? ELText(@" It keeps its older patch.", @"将继续使用旧补丁。") : @"",
+            update && conditionOf(a) == Patched ? ELText(@" It keeps its older patch.", @"将继续使用原有的适配方案。") : @"",
             again ? ELText(@" It will be tried again by itself.", @"稍后会自动重试。") : @""]);
 }
 static void forgetFailure(NSString *identifier) {
@@ -2011,8 +2011,8 @@ static NSString *serve(NSString *identifier, NSString *action) {
         if (a.fits) separately(a, @"anyway");
         else separately(a, update && conditionOf(a) == Patched, again);
         [failures removeObjectForKey:identifier];
-        if (update) notify(identifier, [NSString stringWithFormat:ELText(@"%@ is updated", @"“%@”已更新"), a.name],
-                           ELText(@"Its patch is up to date.", @"补丁已更新至最新版本。"));
+        if (update) notify(identifier, [NSString stringWithFormat:ELText(@"%@ is updated", @"“%@”的适配方案已更新"), a.name],
+                           ELText(@"Its patch is up to date.", @"已应用最新方案，App 版本不变。"));
         else tellReady(a);
     }
     catch (const std::exception &e) {
@@ -2117,8 +2117,8 @@ static void look() {
         here[a.identifier] = @(a.needsNewer);
         if (!before || before.boolValue || !a.needsNewer || a.waits) continue;
         say(@"%@ needs a newer iOS since it was updated, and was here before Encore Lite: it is patched when that is asked for", a.name);
-        notify(a.identifier, [NSString stringWithFormat:ELText(@"%@ needs a patch now", @"“%@”现在需要打补丁"), a.name],
-               ELText(@"It was updated to a version for a newer iOS. Open Encore Lite to patch it.", @"它已更新到需要更高版本 iOS 的版本。请打开 Encore Lite 为它打补丁。"));
+        notify(a.identifier, [NSString stringWithFormat:ELText(@"%@ needs a patch now", @"“%@”需要适配"), a.name],
+               ELText(@"It was updated to a version for a newer iOS. Open Encore Lite to patch it.", @"新版本需要更高版本的 iOS。请打开 Encore Lite，轻点此 App 并选择“适配”。"));
     }
     bool arriving = false; if (kSystem->arriveLate) appFolders(arriving);
     if (present.count && !arriving) for (NSString *identifier in here.allKeys) {
@@ -2217,8 +2217,8 @@ static bool automaticPass() {
     if (!again && sUpdated) {
         NSString *format = ELText(sUpdated == 1 ? @"%d app is up to date with this version of Encore Lite."
                                                 : @"%d apps are up to date with this version of Encore Lite.",
-                                  @"已为 %d 个 App 更新补丁，以适配当前版本的 Encore Lite。");
-        notify(@"updates", ELText(@"Patches updated", @"补丁已更新"), [NSString stringWithFormat:format, sUpdated]);
+                                  @"已使用当前版本的 Encore Lite 重新适配 %d 个 App。");
+        notify(@"updates", ELText(@"Patches updated", @"适配方案已更新"), [NSString stringWithFormat:format, sUpdated]);
         sUpdated = 0;
     }
     // Forget the files of apps that are gone.
