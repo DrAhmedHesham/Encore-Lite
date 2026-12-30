@@ -645,3 +645,34 @@ Found for 0.6.5:
 - **Names of Objective-C protocols without a function hook.** `tests/mobile/ProtocolPaths.swift` with `/private/var/tmp/encore-no-hooks`: `any SomeProtocol` was
   16 bytes long, one word too many, because the runtime took our description for one of a Swift protocol. Such a protocol is written by its name now, as
   older compilers did, unless the name has substitutions, which would count differently then.
+
+## What 0.6.6 adds, from 120 more apps
+
+- **iOS 15.0 to 15.3 read no newer type name at all.** Everything in `compat.c` that repairs names hangs on `swift_getTypeByMangledName`, and libswiftCore exports that
+  only since iOS 15.4. Claude, Gemini, LINUX DO, Twitch and Waze ended there (issues 205, 206, 208, 212 and 218). `enc_type_by_name` takes what the three exported
+  functions around it call first; compared with the files of 15.0, 15.2, 15.3.1, 15.4.1 and 15.8. To see it on a newer phone, blank the name in the library:
+  Claude then ends with the frames of issue 206. `tests/mobile/HiddenLookup.c`.
+- **iOS 15's substitution object begins with a bool** (issue 194), so a lookup from a context with packs was not known as one (`packContext` in `lookup.cpp`).
+- **Types with parameter packs without a function hook.** The app's calls and the library's own of `swift_getGenericMetadata` and `swift_getWitnessTable` lead to
+  `packs.cpp` through `forced.txt`. That was so for exported apps only: on RootHide, LINUX DO ended for `Predicate<...>`, whose count of 1 was read as a type.
+- **`any P<X>.Type`** has the same description as `any P<X>` but for its kind, and holds two words, not five (LINE). `any (~Copyable & ~Escapable)` is `Any` (CNBC, NBC
+  Sports). `tests/mobile/ExistentialNames.c`.
+- **Our own views without a conformance.** `SystemGesture.c` gives the library SwiftUI's own `highPriorityGesture` and `drawingGroup` back. The linker read the
+  description of the result from the code, past the slot that is put right, and `swift_getOpaqueTypeConformance` answered nothing (Waze on iOS 15).
+  `build_mobile.py` checks that it is read from the `__got`.
+- **Shader effects in a drawing group** (issue 217): a group is painted without the screen, where a `UIView` becomes a yellow sign. The effects are pictures in there.
+- **`Section.create`** is taken in the layout of iOS 17 also when the app links it like any other function (issues 198 and 215).
+- **`forwardsItself` asks once.** GOAT's Embrace SDK wraps the delegate of a `URLSession` and asks for its target while we ask it.
+- **`std::to_chars`** for floating point (iOS 16.3), `UICommand` with a subtitle, `SerialExecutor.asUnownedSerialExecutor`, `UITextSelectionDisplayInteraction` (Termius,
+  issues 168 and 177), and on iOS 15 `UIImage` with a variable value and `UIBarButtonItem` with a target and a menu.
+
+In the patcher:
+
+- **A cache was written over a constant.** `encore_give_caches` finds conformances by what they are made of, and took `{20, 41}` for one: MyChart then asked for
+  5 PB for its list. The function in it has to be code now. `tweak/tests/generic_caches.py`.
+- **Names that moved.** `NSPort` and `NSMachPort` are in CoreFoundation since iOS 16. They were nothing on iOS 15, where Foundation has them, and nine of 28 apps had threads
+  without a run loop. A name is taken from whichever library of the app has it. `tweak/tests/moved_names.py`.
+- **A question asked elsewhere.** clang's `___isPlatformVersionAtLeast` is one function for all programs of an app. With swift-perception in the program and the function from
+  a framework, the framework's import has to go to `encore_perception_check` (Chick-fil-A). `tweak/tests/asked_elsewhere.py`.
+- **Universal frameworks** (armv7 beside arm64) are decrypted without starting the app (ESPN Fantasy).
+- `(optional)` in the log tells what an app can do without. The rest, counted over many apps, is what to write next.
