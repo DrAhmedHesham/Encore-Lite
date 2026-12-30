@@ -166,7 +166,9 @@ Bytes encore_chain_fixups(Bytes original) {
     readRebases(d, l, rebases);
     auto note = [&](uint32_t segment, uint64_t offset, const Bind &b) { binds[{segment, offset}] = b; };
     readBinds(d, l.bind, Ordinary, note);
-    readBinds(d, l.lazy, Lazy, note);
+    // iOS looks a lazy one up when it is called, and in the new format all of them at launch. Protection adds some that nobody has and nothing calls, under names
+    // like "3gwUBay7Zv": real ones begin with an underscore. Those can be missing (Marriott and VRChat).
+    readBinds(d, l.lazy, Lazy, [&](uint32_t segment, uint64_t offset, Bind b) { b.weak |= b.name.empty() || b.name[0] != '_'; note(segment, offset, b); });
     // Such a symbol has a pointer to the image's own one as well, for when nobody else has it. The new format has room for one of them, and the lookup has to
     // find something there: where the image does not export its own, which protection takes away, its own is what stays (Marriott, issue 87).
     const std::set<std::string> own = exported(d, l);

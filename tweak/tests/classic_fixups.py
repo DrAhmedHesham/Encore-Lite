@@ -66,6 +66,10 @@ def fixups(path, classic):
                 table[address] = plain[address]
             else:
                 table[address] = ('coalesce', m[5] + (' + 0x%X' % int(m[4]) if int(m[4]) else ''))
+        # A lazy import under a name that no compiler makes is a decoy: it can be missing (fixups.cpp).
+        for address, (kind, target) in table.items():
+            if kind == 'bind' and not target.endswith('/dyld_stub_binder') and not target.split('/', 1)[-1].startswith('_') and not target.endswith('[weak-import]'):
+                table[address] = (kind, target + ' [weak-import]')
     return table, lines('dyld_info', '-exports', path)[0][1:], error
 
 
