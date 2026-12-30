@@ -349,9 +349,13 @@ def shown(lines):
     """What a view tells SwiftUI about itself has to be true: memory of zeros in its place ended Salt Player at its charts on iOS 15 (issue 250).
     Such a view is an empty place: it keeps the size it is given."""
     out = [re.sub(r'(static func (_makeView|_makeViewList)\(view: SwiftUICore::_GraphValue<.*>, inputs: [\w:]+\) -> [\w:]+) \{ encoreInert\(\) \}',
-                  r'\1 { Color.\2(view: view[\\.encoreClear], inputs: inputs) }', line) for line in lines]
-    out = [re.sub(r'(static func _viewListCount\(inputs: [\w:]+\) -> [\w:]+\?) \{ encoreInert\(\) \}', r'\1 { Color._viewListCount(inputs: inputs) }', line) for line in out]
-    return out + ['extension SwiftUICore::View { nonisolated fileprivate var encoreClear: Color { Color.clear } }'] * (out != lines)
+                  r'\1 { encoreClear\2(view[\\.encoreClear], inputs) }', line) for line in lines]
+    out = [re.sub(r'(static func _viewListCount\(inputs: [\w:]+\) -> [\w:]+\?) \{ encoreInert\(\) \}', r'\1 { encoreClear_viewListCount(Color.self, inputs) }', line) for line in out]
+    # Through a type parameter: asked directly, Color answers with what every view has, which needs a body.
+    return out + ['extension SwiftUICore::View { nonisolated fileprivate var encoreClear: Color { Color.clear } }',
+                  '@inline(never) nonisolated private func encoreClear_makeView<V: SwiftUICore::View>(_ view: _GraphValue<V>, _ inputs: _ViewInputs) -> _ViewOutputs { V._makeView(view: view, inputs: inputs) }',
+                  '@inline(never) nonisolated private func encoreClear_makeViewList<V: SwiftUICore::View>(_ view: _GraphValue<V>, _ inputs: _ViewListInputs) -> _ViewListOutputs { V._makeViewList(view: view, inputs: inputs) }',
+                  '@inline(never) nonisolated private func encoreClear_viewListCount<V: SwiftUICore::View>(_ type: V.Type, _ inputs: _ViewListCountInputs) -> Int? { V._viewListCount(inputs: inputs) }'] * (out != lines)
 
 
 def generate(module, rounds=80, verbose=True, also=()):
