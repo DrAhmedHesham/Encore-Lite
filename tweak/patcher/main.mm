@@ -606,15 +606,14 @@ static std::vector<Change> rewriteApp(NSString *app, const RewriteSettings &sett
         if (folder) keep(changes.back(), folder);
     };
     NSArray *widgets = widgetExtensions(app); std::set<std::string> atLaunch;
-    settings.passedOn.clear(); settings.lacksSpan = true; settings.asksElsewhere = false;
+    settings.passedOn.clear(); settings.lacksSpan = true;
     for (NSString *rel in filesBelow(app)) @autoreleasepool {
         NSString *path = [app stringByAppendingPathComponent:rel];
         if ([rel.lastPathComponent isEqual:@(kSpanLibrary)]) settings.lacksSpan = false;
-        if (isEmbedded(rel) || !looksLikeMacho(path)) continue;
+        if (isEmbedded(rel) || ![rel containsString:@"Frameworks/"] || !looksLikeMacho(path)) continue;
         try {
             const Bytes library = readFile(path);
-            settings.asksElsewhere |= encore_asks_elsewhere(library);
-            if (encore_is_executable(library) || ![rel containsString:@"Frameworks/"]) continue;
+            if (encore_is_executable(library)) continue;
             for (auto &e : encore_parse_reexports(library)) settings.passedOn[encore_library_leaf(path.UTF8String)][e.name] = encore_present_path(e.library, exports);
         } catch (const std::exception &) {}
     }

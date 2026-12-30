@@ -104,6 +104,7 @@ const std::set<std::string> kPerception = {"Perception", "PerceptionCore"};
 bool containsPerception(const Bytes &d) {                    // swift-perception linked into this program
     return memmem(d.data(), d.size(), "\0_PerceptionRegistrar", 22) && memmem(d.data(), d.size(), "\0PerceptionCore", 16);
 }
+const std::string kPlatformAsks = "___isPlatformVersionAtLeast", kPlatformAnswers = "_encore_platform_at_least";
 bool containsIntrospect(const Bytes &d) {                    // SwiftUIIntrospect linked into this program, or its own framework
     return memmem(d.data(), d.size(), "\0SwiftUIIntrospect", 19) && memmem(d.data(), d.size(), "\0PlatformViewVersion", 21);
 }
@@ -676,7 +677,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         // An app on iOS 16's SwiftUI told that its minimum is available would reach newer SwiftUI that is not there.
         if (e.name == "__availability_version_check" && !widget) {
             if (kPerception.count(own)) replacement = "_encore_observation_check";
-            else if (makesSections || S.asksElsewhere || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
+            else if (makesSections || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
             else continue;
         }
         if (!inExports(replacement)) continue;
@@ -684,6 +685,16 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         memcpy(data.data() + e.nameOffset, replacement.data(), replacement.size());
         e.name = replacement; forced.insert(e.name);
     }
+
+    // clang puts the function that asks for the version into the program, or leaves it to iOS, which has one since 15 and tells the truth: the import has no library
+    // then (-3, the first that anyone has). swift-perception in such a program made its own registrar where the app expects Observation's (Chick-fil-A).
+    const std::string &asks = kPlatformAsks, &answers = kPlatformAnswers;
+    if (inExports(answers) && (makesSections || containsPerception(data) || containsIntrospect(data)))
+        for (auto &e : info.entries) {
+            if (e.name != asks || e.format < 1 || e.format > 3) continue;
+            memset(data.data() + e.nameOffset, 0, asks.size()); memcpy(data.data() + e.nameOffset, answers.data(), answers.size());
+            e.name = answers; e.library = S.compatPath; setOrdinal(data, e, compat); report.redirected++;
+        }
 
     // Base names of async function pointers (...Tu). A missing one left NULL crashes the caller
     // before any feature guard, so both it and the function it names go to a generic nil stub.
@@ -915,14 +926,6 @@ void encore_keep_link_data(Bytes &d) {
     if (names + length < end && !load<uint32_t>(d, symbols + 12)) { store<uint32_t>(d, symbols + 16, (uint32_t)end); store<uint32_t>(d, symbols + 20, 0); }
 }
 
-bool encore_asks_elsewhere(const Bytes &original) {
-    if (!containsPerception(original) && !containsIntrospect(original)) return false;
-    try {
-        for (auto &e : encore_parse_imports(original).entries) if (e.name == "__availability_version_check" || e.name == "_encore_perception_check" || e.name == "_encore_observation_check") return false;
-    } catch (const std::runtime_error &) { return false; }
-    return true;
-}
-
 bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &S, const Findings &found, ExportSource &sys) {
     ImportTable info;
     try {
@@ -930,12 +933,13 @@ bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &S, const
     } catch (const std::runtime_error &) { return false; }
     try { for (auto &e : encore_parse_reexports(original)) info.entries.push_back(std::move(e)); } catch (const std::runtime_error &) {}
     if (S.lacksSpan && encore_loads_span(original)) return true;
+    if (S.compatExports.count(kPlatformAnswers) && (containsPerception(original) || containsIntrospect(original)))
+        for (auto &e : info.entries) if (e.name == kPlatformAsks) return true;
     if (!unneeded(original, info.entries, sys).empty() || newerHooks(original, S.runtimeHooks)) return true;
     auto known = [](const std::map<std::string, std::unordered_set<std::string>> &m, const std::string &leaf, const std::string &n) {
         auto it = m.find(leaf); return it != m.end() && it->second.count(n) != 0;
     };
     for (auto &e : info.entries) {
-        if (S.asksElsewhere && e.name == "__availability_version_check") return true;            // clang imports it weakly
         if (e.weak || e.ordinal < 1 || e.ordinal > info.libraries.size() || !isSystem(e.library)) continue;
         const std::string leaf = encore_library_leaf(e.library), &n = e.name;
         if (S.splitOverlaySymbols.count(n)) continue;

@@ -662,6 +662,7 @@ Found for 0.6.5:
   `build_mobile.py` checks that it is read from the `__got`.
 - **Shader effects in a drawing group** (issue 217): a group is painted without the screen, where a `UIView` becomes a yellow sign. The effects are pictures in there.
 - **`Section.create`** is taken in the layout of iOS 17 also when the app links it like any other function (issues 198 and 215).
+- **`FoundationModels`** (iOS 26) is there on iOS 15 and 16 and says that this iPhone has no model (Moss & Stone, issue 215). `inert_module.py` writes it.
 - **`forwardsItself` asks once.** GOAT's Embrace SDK wraps the delegate of a `URLSession` and asks for its target while we ask it.
 - **`std::to_chars`** for floating point (iOS 16.3), `UICommand` with a subtitle, `SerialExecutor.asUnownedSerialExecutor`, `UITextSelectionDisplayInteraction` (Termius,
   issues 168 and 177), and on iOS 15 `UIImage` with a variable value and `UIBarButtonItem` with a target and a menu.
@@ -672,7 +673,10 @@ In the patcher:
   petabytes for its list. The function in it has to be code now. `tweak/tests/generic_caches.py`.
 - **Names that moved.** `NSPort` and `NSMachPort` are in CoreFoundation since iOS 16. They were nothing on iOS 15, where Foundation has them, and nine of 28 apps had threads
   without a run loop. A name is taken from whichever library of the app has it. `tweak/tests/moved_names.py`.
-- **A question asked elsewhere.** clang's `___isPlatformVersionAtLeast` is one function for all programs of an app. With swift-perception in the program and the function from
-  a framework, the framework's import has to go to `encore_perception_check` (Chick-fil-A). `tweak/tests/asked_elsewhere.py`.
+- **A question asked elsewhere.** An app may leave clang's `___isPlatformVersionAtLeast` to iOS, which tells the truth. With swift-perception in it, the program made one
+  registrar and expected another (Chick-fil-A). That import goes to `encore_platform_at_least`, which answers by who asks. `tweak/tests/asked_elsewhere.py`.
+- **Protected libraries** (`libloader` in VRChat and Marriott, issues 119 and 87) have no symbols, exports behind the place for their names, pointers to weak symbols they do
+  not export, and decoys among their lazy imports. They survive patching and signing now; both apps are stopped by that protection itself afterwards.
 - **Universal frameworks** (armv7 beside arm64) are decrypted without starting the app (ESPN Fantasy).
+- **RootHide's files** in an app's folder (`.jbroot`, `.original`, `.tweaked`) are not the app's (issue 160).
 - `(optional)` in the log tells what an app can do without. The rest, counted over many apps, is what to write next.

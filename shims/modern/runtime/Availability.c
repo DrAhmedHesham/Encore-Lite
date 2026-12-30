@@ -230,3 +230,12 @@ __attribute__((naked, visibility("default"), used))
 bool encore_perception_check(uint32_t count, encore_build_version versions[]) {
     __asm__("mov x2, sp\n\tmov x3, x30\n\tmov x4, x29\n\tb _perception_check");
 }
+// clang's own question, from a program that leaves the function for it to iOS. The one who asks is the caller itself here.
+__attribute__((used)) static int32_t platform_at_least(uint32_t platform, uint32_t major, uint32_t minor, uint32_t patch, uintptr_t sp, uintptr_t ra, const uintptr_t *fp) {
+    encore_build_version version = {platform, major << 16 | (minor & 0xff) << 8 | (patch & 0xff)};
+    return perception_check(1, &version, sp, ra, fp);
+}
+__attribute__((naked, visibility("default"), used))
+int32_t encore_platform_at_least(uint32_t platform, uint32_t major, uint32_t minor, uint32_t patch) {
+    __asm__("mov x4, sp\n\tmov x5, x30\n\tmov x6, x29\n\tb _platform_at_least");
+}
