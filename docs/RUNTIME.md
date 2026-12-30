@@ -677,6 +677,10 @@ Found for 0.6.5:
   programs whose own `LC_BUILD_VERSION` says so. `_TaskModifier2` also has the fields of `_TaskModifier` now.
 - **`SpatialEventGesture`** (iOS 18, one touch) for Meniscus, **`OSAllocatedUnfairLockFlags`** (iOS 18) for Netflix.
 - **A scroll view's own recognizer** as a `UIGestureRecognizerRepresentable` keeps its delegate and its place; UIKit throws otherwise (Claude, issue 227).
+- **More without hooks** (RootHide with injection off, exported apps). A name with an Objective-C protocol went to iOS with a synthetic Swift protocol in it, whose place for a
+  witness table only a hook took away again: tuples with such a value were read from the wrong place (Waze, Uber). `enc_hook_type_by_name` gives those names to
+  `lookup.cpp`, which knows the protocols, and `enc_spell_words` writes abbreviated words out where a protocol is spelled. Fields without a name
+  (`-disable-reflection-names`: bitchat, LINUX DO, Muse; issue 173) get an empty one from the patcher there (`encore_name_fields`), since `Mirror` shows it.
 - **A question is not a message.** `AppSelectorGaps.m` gives messages that the system lacks a target that answers nothing. GOAT's Embrace SDK asks delegates for that target
   itself, to learn whether they pass a message on: on iOS 15 every one of them did, the challenge of each connection went nowhere, and no request ended. Only
   CoreFoundation's `___forwarding___` gets the target now. `tests/mobile/ForwardQuery.m`.
