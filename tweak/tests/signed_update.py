@@ -15,7 +15,7 @@ def main():
         executable = Path(folder) / 'SignedUpdate'
         sources = [source for source in build.PATCHER if source.name != 'main.mm']
         build.run('clang++', '-std=c++17', '-fobjc-arc', '-DENCORE_JAILBREAK=0',
-                  *sources, HERE / 'SignedUpdate.mm', *build.FLAGS, '-o', executable)
+                  *sources, HERE / 'SignedUpdate.mm', *build.FLAGS, '-lsqlite3', '-o', executable)
         env = {**os.environ, 'ENCORE_TEST_ROOT': folder, 'ENCORE_SYSTEM': '15.7', 'ENCORE_TEST_IOS': '15.7.1'}
         subprocess.run([executable], check=True, env=env, timeout=30)
 
