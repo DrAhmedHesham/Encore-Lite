@@ -566,6 +566,8 @@ def name_the_rest(objects, work, ios15=None):
     generated = set().union(*(defined(o) for o in objects if '/part-' in str(o) or Path(o).name.startswith('inert-')), set())
     copies = ()
     if generated:
+        if not ios15:
+            there = swift_names(ROOT / 'build/sdk131/ios16_tbds')
         types = [n for n in there if n.endswith('Mn')]
         known = subprocess.run(['xcrun', 'swift-demangle'], input='\n'.join(types) + '\n', capture_output=True, text=True, check=True).stdout.splitlines()
         known = set(map(meaning, known))

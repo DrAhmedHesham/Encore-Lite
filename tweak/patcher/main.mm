@@ -198,10 +198,16 @@ static Bytes arm64Part(const Bytes &d) {
     return {};
 }
 
+// What RootHide and its Bootstrap keep in the folder of an app: a link to the jailbreak, and the programs as they were before it changed them. Not the app's:
+// the first program in there that was still encrypted ended the patch (issue 160).
+static bool isRootHides(NSString *rel) {
+    static NSSet *const names = [NSSet setWithObjects:@".jbroot", @".original", @".tweaked", @".prelib", @".rebuild", nil];
+    return [names containsObject:rel.lastPathComponent];
+}
 static NSArray<NSString *> *filesBelow(NSString *root) {
     NSMutableArray *out = [NSMutableArray array];
     NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtPath:root];
-    for (NSString *rel in e) if ([rel isEqual:@"Watch"] || [rel isEqual:@"WatchKitSupport2"]) [e skipDescendants];
+    for (NSString *rel in e) if ([rel isEqual:@"Watch"] || [rel isEqual:@"WatchKitSupport2"] || isRootHides(rel)) [e skipDescendants];
     else if ([e.fileAttributes.fileType isEqual:NSFileTypeRegular]) [out addObject:rel];
     return [out sortedArrayUsingSelector:@selector(compare:)];
 }
@@ -1442,8 +1448,8 @@ static NSArray<NSString *> *extensionsOf(NSString *app) {
 static void makeStandalone(NSString *copy, NSString *executable, bool again, const RewriteSettings &settings, const Findings &found, ExportSource &exports,
                            const std::function<NSString *(const std::string &)> &library, NSString *uikit, NSArray<NSString *> *markers, NSString *system) {
     for (NSString *name in @[@"SC_Info", @"Watch", @"WatchKitSupport2", @"com.apple.WatchPlaceholder", kEmbedded, kEmbeddedShort]) remove([copy stringByAppendingPathComponent:name]);
-    NSMutableArray *old = [NSMutableArray array];               // the App Store's seals, which fit nothing any more
-    for (NSString *rel in [NSFileManager.defaultManager enumeratorAtPath:copy]) if ([@[@"_CodeSignature", @"SC_Info"] containsObject:rel.lastPathComponent]) [old addObject:rel];
+    NSMutableArray *old = [NSMutableArray array];               // the App Store's seals, which fit nothing any more, and a jailbreak's own files
+    for (NSString *rel in [NSFileManager.defaultManager enumeratorAtPath:copy]) if ([@[@"_CodeSignature", @"SC_Info"] containsObject:rel.lastPathComponent] || isRootHides(rel)) [old addObject:rel];
     for (NSString *rel in old) remove([copy stringByAppendingPathComponent:rel]);
 
     sEmbedded = kEmbeddedShort;
