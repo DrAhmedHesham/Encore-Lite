@@ -181,7 +181,7 @@ int main(void) {
     @autoreleasepool {
         setbuf(stdout, NULL);
         NSOperatingSystemVersion version = NSProcessInfo.processInfo.operatingSystemVersion;
-        if (version.majorVersion != 15 || version.minorVersion != 7 || version.patchVersion != 1) return 77;
+        if (version.majorVersion != 15) return 77;
         Method setter = class_getInstanceMethod(UICollectionView.class, @selector(setFrame:));
         Method query = class_getInstanceMethod(UICollectionViewFlowLayout.class, @selector(shouldInvalidateLayoutForBoundsChange:));
         IMP frameBefore = method_getImplementation(setter), queryBefore = method_getImplementation(query);
@@ -189,7 +189,7 @@ int main(void) {
         IMP parentFrame = class_getMethodImplementation(UIScrollView.class, @selector(setFrame:));
         IMP parentQuery = class_getMethodImplementation(UICollectionViewLayout.class, @selector(shouldInvalidateLayoutForBoundsChange:));
         @try {
-            installInitialFlowLayout((NSOperatingSystemVersion){15, 7, 0});
+            installInitialFlowLayout((NSOperatingSystemVersion){16, 0, 0});
             CHECK(method_getImplementation(setter) == frameBefore && method_getImplementation(query) == queryBefore);
             Measurement baseline[CaseCount];
             for (FlowCase kind = InsetChange; kind < CaseCount; kind++)

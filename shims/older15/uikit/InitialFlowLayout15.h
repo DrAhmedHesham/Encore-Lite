@@ -56,7 +56,7 @@ static void setCollectionFrame(UICollectionView *view, SEL selector, CGRect fram
 }
 
 static void installInitialFlowLayout(NSOperatingSystemVersion version) {
-    if (version.majorVersion != 15 || version.minorVersion != 7 || version.patchVersion != 1) return;
+    if (version.majorVersion != 15) return;          // measured on 15.7.1 and 15.8.8, which do the same
     Class view = objc_getClass("UICollectionView"), flow = objc_getClass("UICollectionViewFlowLayout");
     SEL frame = @selector(setFrame:), change = @selector(shouldInvalidateLayoutForBoundsChange:);
     Method setter = class_getInstanceMethod(view, frame), query = class_getInstanceMethod(flow, change);
