@@ -36,7 +36,7 @@ extension AVAsynchronousKeyValueLoading {
         switch status(of: property) {
         case .loaded(let value): return value
         case .failed(let error): throw error
-        default: throw AVError(.unknown)
+        default: throw NSError(domain: "AVFoundationErrorDomain", code: -11800)        // AVError.unknown; its constant is not linked here
         }
     }
 }

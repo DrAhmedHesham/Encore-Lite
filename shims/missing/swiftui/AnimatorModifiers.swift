@@ -1,4 +1,4 @@
-// View.keyframeAnimator and View.phaseAnimator on the animators of Animators.swift, and View.animation and View.transaction with a body.
+// View.keyframeAnimator and View.phaseAnimator on the animators of Animators.swift.
 //
 // The app builds its content around a PlaceholderContentView<Self>. That type has no fields here: the transitions of the
 // local baseline pass values of it around as such. What it shows travels in the environment, by the placeholder's type.
@@ -19,8 +19,6 @@ struct EncorePlaceholderReader: View {
     var body: some View { table.wrappedValue[owner] }
 }
 
-private final class OutsideTransaction { var kept: Transaction? }
-
 @available(iOS 17.0, *)
 public struct PlaceholderContentView<Value>: View {
     init() {}
@@ -31,21 +29,6 @@ public struct PlaceholderContentView<Value>: View {
 extension View {
     private func encoreShown<V: View>(in view: V) -> some View {
         view.transformEnvironment(\.encorePlaceholders) { $0[ObjectIdentifier(Self.self)] = AnyView(self) }
-    }
-
-    // What the body puts around the content has the animation, the content keeps that of the change itself. Without the body ChatGPT drew two
-    // rows of buttons over each other, one of which it hides like this (Codex, issue 158).
-    public func animation<V: View>(_ animation: Animation?, @ViewBuilder body: (EncoreSwiftUIMissing::PlaceholderContentView<Self>) -> V) -> some View {
-        encoreShown(in: body(.init())) { if !$0.disablesAnimations { $0.animation = animation } }
-    }
-    public func transaction<V: View>(_ transform: @escaping (inout Transaction) -> Void, @ViewBuilder body: (EncoreSwiftUIMissing::PlaceholderContentView<Self>) -> V) -> some View {
-        encoreShown(in: body(.init()), transform)
-    }
-    private func encoreShown<V: View>(in view: V, _ transform: @escaping (inout Transaction) -> Void) -> some View {
-        let outside = OutsideTransaction()
-        return view.transformEnvironment(\.encorePlaceholders) { $0[ObjectIdentifier(Self.self)] = AnyView(self.transaction { if let kept = outside.kept { $0 = kept } }) }
-            .transaction(transform)
-            .transaction { outside.kept = $0 }              // asked before those inside
     }
 
     public func keyframeAnimator<Value>(

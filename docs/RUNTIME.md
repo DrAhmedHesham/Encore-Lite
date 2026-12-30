@@ -720,7 +720,9 @@ In the patcher:
   counts instructions.
 - **A type from two sides.** iOS 16 has a private `ListSectionSpacing` of one byte. Apps got that one, and `custom(_:)`, the trait and the environment value from here:
   `listSectionSpacing(_:)` filled less than the app had laid out, and SwiftUI took what was left in memory for a key path (Codex in ChatGPT, issues 98, 111, 158 and 189; found by
-  DrAhmedHesham and RyanWu080). All of it is in `forced.txt` now. `animation(_:body:)` and `transaction(_:body:)` have a body too, not only a name.
+  DrAhmedHesham and RyanWu080). All of it is in `forced.txt` now. `animation(_:body:)` and
+  `transaction(_:body:)` still leave their body out, so two rows of buttons are drawn over each other there: a first version of them moved ChatGPT's message box under the keyboard.
+  Pull request 161 has one that does not.
 - **A version check of the program's own.** Antigravity asks `sysctlbyname` for the version, so no import can be answered for it, and a picker's tags had one type where they are made
   and another where the type is asked for (issues 200 and 230; found by shuke12306). `settleNewerTypes` in `rewrite.cpp` writes the answer into the file, for versions that the
   program needs anyway. What asks for a later one (26.4 for `task(name:)`) goes on asking, there as where such a view is made. `tweak/tests/own_check.py`.
