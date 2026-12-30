@@ -741,6 +741,9 @@ In the patcher:
   behind an `if` keep their last value when the other branch comes (Claude, issue 258): iOS 15 makes the items once.
   Charts are an empty place with the size they are given: they told SwiftUI zeros about themselves, which ended Salt Player at its statistics. And installd takes apps whose watch
   app has widgets (Muse 21, issues 218 and 220): iOS 15 wants a class or a storyboard from every extension, also from those that never run on the phone.
+- **`STRICT` tables on iOS 15.0 to 15.3.** SQLite there is 3.36.0, and the word came with 3.37 (iOS 15.4 has 3.37.0). Claude makes its database that way after signing in, tries again in memory
+  when that fails, and then ends itself with "In-memory database could not be created" (issues 263, 265 and 268). `StrictTables.c` stands before `sqlite3_prepare`, `_v2`, `_v3` and
+  `sqlite3_exec` and, where SQLite is older, puts spaces in place of the word. `tests/mobile/StrictTables.c`.
 - **The A12 gets no segment of ours.** Since 0.6.0 the patcher puts what replaces newer instructions into a segment of its own (`processor.cpp`). Muse, Coolapk and Netflix ended at once on
   the iPhone XS, XS Max and XR (issues 228, 231 and 259; probably 262 and a comment on 37): Muse and Coolapk get that segment for a single instruction, and Netflix ended inside the library
   that has it. No other chip was reported. The A12 is the only one that lacks an instruction and has the processor's own check of code pages, which is taken for the reason; there was no

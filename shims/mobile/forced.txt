@@ -115,3 +115,7 @@ _$s7SwiftUI18ListSectionSpacingV7compactACvgZ
 _$s7SwiftUI18ListSectionSpacingV7defaultACvgZ
 _$s7SwiftUI4ViewPAAE18listSectionSpacingyQrAA04ListeF0VF
 _$s7SwiftUI4ViewPAAE18listSectionSpacingyQrAA04ListeF0VFQOMQ
+_sqlite3_prepare
+_sqlite3_prepare_v2
+_sqlite3_prepare_v3
+_sqlite3_exec
