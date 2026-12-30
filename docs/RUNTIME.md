@@ -623,6 +623,8 @@ Found for 0.4.13:
 - `CKSyncEngine` (iOS 17) never syncs here (`shims/newer/SyncEngine.swift`); Rex called it at address 0 (issue 40).
 - A weak reference to an object that is being deallocated gives nil instead of ending the app (`mobile/WeakReferences.c`, LINUX DO, issue 41).
 - A layout that asks for the data source while that is being set made ChatGPT run out of stack (`mobile/DataSourceInvalidation.m`).
+- `decodeObjectOfClass:NSArray.class` of an array of numbers throws on iOS 16, and TimeTree ended when Core Data fetched such a row. When an app
+  asks for a collection, numbers, strings, dates and data are allowed in it (`mobile/ArchivedCollections.m`).
 - ChatGPT's message field fills the height it is offered, and iOS 16 offers the composer its own height again: the field became 192 points high
   instead of 48 and the buttons were behind the keyboard. `RepresentableTracking.swift` gives that one field the height of its text.
 - Accelerate's functions with `$NEWLAPACK` (iOS 16.4) are the old ones under another name, except those that return a `float`: the old ones
