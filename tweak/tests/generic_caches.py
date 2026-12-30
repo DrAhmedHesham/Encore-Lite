@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """iOS 15's Swift writes to a cache that newer compilers leave out: the patcher gives it one. What only looks like a conformance keeps its numbers: in
-Epic's MyChart the count of a list, {20, 41}, was written over, and the app ended as it asked for that much memory."""
+Epic's MyChart the count of a list, {20, 41}, was written over, and the app ended as it asked for that much memory. The size of a table is 0 where the protocol says it (Claude)."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -23,6 +23,12 @@ real: .long protocol - .
   .long _make - .
   .globl _real_cache
 _real_cache: .long 0
+  .long 0, 0, 0, 0
+sizeless: .long protocol - .
+  .long type - .
+  .long 0, 1 << 17, 1 << 16, 0
+  .globl _sizeless_cache
+_sizeless_cache: .long 0
   .long 0, 0, 0, 0
 looks: .long protocol - .
   .long type - .
@@ -57,7 +63,7 @@ def test(work):
     places = {l.split()[2]: int(l.split()[0], 16) for l in subprocess.check_output(['nm', '-gU', work / 'p.dylib'], text=True).splitlines()}
     data = (work / 'out.dylib').read_bytes()
     word = {name: int.from_bytes(data[at:at + 4], 'little') for name, at in places.items()}
-    assert given == '1' and word['_real_cache'] and not word['_looks_cache'], (given, word)
+    assert given == '2' and word['_real_cache'] and word['_sizeless_cache'] and not word['_looks_cache'], (given, word)
 
 
 if __name__ == '__main__':

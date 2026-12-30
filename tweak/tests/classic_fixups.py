@@ -55,7 +55,7 @@ def fixups(path, classic):
         # The import tables themselves: dyld_info also names the pointers to shared symbols, wrongly.
         imported = {int(m[1], 16) for table_ in ('--bind', '--lazy-bind') for line in lines('llvm-objdump', '--macho', table_, path)[0]
                     if (m := re.match(r'\S+\s+\S+\s+0x([0-9A-Fa-f]+)\s', line))}
-        own = {line.split()[-1] for line in lines('dyld_info', '-exports', path)[0][2:] if line.strip()}
+        own = {line.split()[1] for line in lines('dyld_info', '-exports', path)[0][2:] if len(line.split()) > 1}       # [weak-def] can follow
         for line in lines('llvm-objdump', '--macho', '--weak-bind', path)[0]:
             m = re.match(r'(\S+)\s+(\S+)\s+0x([0-9A-Fa-f]+)\s+pointer\s+(-?\d+)\s+(\S+)$', line)
             if not m:
