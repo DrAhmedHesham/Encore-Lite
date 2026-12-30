@@ -81,6 +81,8 @@ bool encore_can_replace_stand_ins(const Bytes &d, const std::unordered_set<std::
 // the runtime; iOS 15's takes it from the program, at address 0 then (Claude). Gives each of them room, in memory after the last segment
 // that can be written; the file stays as long as it is. Returns how many.
 size_t encore_give_caches(Bytes &d);
+// Fields without a name get an empty one. Returns how many.
+size_t encore_name_fields(Bytes &d);
 // Throws std::runtime_error when there are no fixups. Entries of a program with classic fixups can only be read (format 0).
 ImportTable encore_parse_imports(const Bytes &data);
 // Symbols a library passes on from another one, each by itself, through its table of exports (format 4: only the library can be changed).

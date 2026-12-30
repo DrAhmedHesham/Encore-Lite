@@ -553,6 +553,10 @@ static const Processor &processor() {
     }();
     return found;
 }
+// Whether the app will run without ElleKit: on RootHide, unless it is turned on for the app, and where an exported one goes. The file is what the library
+// itself looks for (shims/common/ElleKit.h), for tests.
+static bool sExported;
+static bool withoutHooks() { return ENCORE_JAILBREAK == ENCORE_ROOTHIDE || sExported || access("/private/var/tmp/encore-no-hooks", F_OK) == 0; }
 // Whether it changed something. For what is signed again anyway, or gets that by this.
 static bool fitProcessor(Bytes &program, NSString *rel, bool verbose) {
     const Fitted fitted = encore_fit_processor(program, processor());
@@ -646,6 +650,7 @@ static std::vector<Change> rewriteApp(NSString *app, const RewriteSettings &sett
                 throw std::runtime_error("an older format, and nothing is missing");
             signing = signingFor(out);
             out = encore_rewrite_macho(std::move(out), settings, found, exports, widget, report);
+            if (withoutHooks()) encore_name_fields(out);
             fitProcessor(out, rel, verbose);
             if (embedded) out = moveEmbedded(std::move(out), rel, *embedded);
             if (verbose) say(@"  %@: %d redirected, %d weak, %d stand-ins", rel, report.redirected, report.weakened, report.standIns);
@@ -656,6 +661,7 @@ static std::vector<Change> rewriteApp(NSString *app, const RewriteSettings &sett
             if (verbose) say(@"  %@: left as it is (%s)", rel, e.what());
             Bytes original = prepared ? prepare() : readFile(path);
             bool given = settings.preferHostProviders && encore_give_caches(original);
+            given |= withoutHooks() && encore_name_fields(original);
             given |= fitProcessor(original, rel, verbose);
             // A binary that needs nothing from us (an Objective-C or prebuilt SDK framework) keeps its original file. Encrypted
             // is fine there: it was not re-signed, so iOS still decrypts it at runtime as the App Store delivered it. Only one
@@ -1451,7 +1457,7 @@ static void makeStandalone(NSString *copy, NSString *executable, bool again, con
     for (NSString *rel in [NSFileManager.defaultManager enumeratorAtPath:copy]) if ([@[@"_CodeSignature", @"SC_Info"] containsObject:rel.lastPathComponent] || isRootHides(rel)) [old addObject:rel];
     for (NSString *rel in old) remove([copy stringByAppendingPathComponent:rel]);
 
-    sEmbedded = kEmbeddedShort;
+    sEmbedded = kEmbeddedShort; sExported = true;
     const ELSystem *here = ELSystemHere(); const bool packs = here && here->packs;
     std::set<std::string> libraries;
     std::vector<Change> changes = rewriteApp(copy, settings, found, exports, true, &libraries, again, copy);

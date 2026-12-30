@@ -415,6 +415,33 @@ size_t encore_give_caches(Bytes &d) {
     return empty.size();
 }
 
+// A program built with -disable-reflection-names has fields without a name. Swift 6 takes that for an empty one, the runtimes before it hand on a null pointer,
+// and ObservableObject.objectWillChange ends the app. The library repairs that with a hook. Without hooks (RootHide, issue 173) the file has to say it, only
+// there: a Mirror then has an empty label where it has none. The empty text is the last byte of the number of fields, which is never that large.
+size_t encore_name_fields(Bytes &d) {
+    if (!encore_is_macho(d) || encore_is_encrypted(d)) return 0;
+    uint64_t size = 0, offset = 0; size_t named = 0;
+    eachCommand(d, [&](uint32_t cmd, uint32_t length, uint64_t at) {
+        if (cmd != LC_SEGMENT) return;
+        for (uint32_t i = 0, n = load<uint32_t>(d, at + 64); i < n && 72 + 80ULL * (i + 1) <= length; i++) {
+            const uint64_t section = at + 72 + 80ULL * i; const char *text = (const char *)d.data() + section;
+            if (!strncmp(text, "__swift5_fieldmd", 16)) size = load<uint64_t>(d, section + 40), offset = load<uint32_t>(d, section + 48);
+        }
+    });
+    if (!offset || offset > d.size() || size > d.size() - offset) return 0;
+    for (uint64_t at = offset, end = offset + size; at + 16 <= end;) {
+        const uint32_t kinds = load<uint32_t>(d, at + 8), count = load<uint32_t>(d, at + 12);      // the kind, and the size of a field's record
+        if (kinds >> 16 != 12 || (kinds & 0xffff) > 7 || count >> 24 || count > (end - at - 16) / 12) break;
+        for (uint32_t i = 0; i < count; i++) {
+            const uint64_t name = at + 16 + 12ULL * i + 8;
+            if (load<uint32_t>(d, name)) continue;
+            store<uint32_t>(d, name, (uint32_t)(int32_t)((int64_t)(at + 15) - (int64_t)name)); named++;
+        }
+        at += 16 + 12ULL * count;
+    }
+    return named;
+}
+
 ImportTable encore_parse_imports(const Bytes &d) {
     if (load<uint32_t>(d, 0) != MAGIC) fail("not a thin arm64 Mach-O");
     ImportTable t; uint64_t fixups = 0;
