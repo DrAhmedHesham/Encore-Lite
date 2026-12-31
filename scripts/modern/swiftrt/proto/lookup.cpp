@@ -66,6 +66,7 @@ const GenericParamDescriptor swift::ImplicitGenericParamDescriptors[MaxNumImplic
 #undef D
 };
 
+extern "C" int encore_set_override(const uint32_t *code, void *replacement);        // compat.c
 extern "C" bool encore_fast_conformance(const void *type, const void *protocol, const void **answer);      // conformances.cpp
 #ifdef ENCORE_CHECK_CONFORMANCES
 extern "C" void encore_conformance_mismatch(const void *type, const void *protocol, const void *ours, const void *real);
@@ -927,6 +928,12 @@ const WitnessTable *conformsToProtocol(const Metadata *type, const void *protoco
   return reinterpret_cast<const WitnessTable *>(swift_allocateWitnessTablePack(tables.data(), tables.size()));
 }
 
+// The runtime hands its own function over with each call.
+const WitnessTable *overridesConformsToProtocol(const Metadata *type, const void *protocol, const WitnessTable *(*original)(const Metadata *, const void *)) {
+  originalConformsToProtocol = original;
+  return conformsToProtocol(type, protocol);
+}
+
 #ifndef ENCORE_SYSTEM_17        // compat.c does this part there, with the older spelling of the name (tweak/ios17/compat/PackNames17.cpp)
 __attribute__((constructor))
 #else
@@ -936,7 +943,13 @@ void installConformanceHook() {
   void *core = dlopen("/usr/lib/swift/libswiftCore.dylib", RTLD_LAZY | RTLD_NOLOAD);
   void *target = core ? dlsym(core, "swift_conformsToProtocol") : nullptr;
   auto hook = encoreHookFunction();
-  if (target && hook) hook(target, (void *)conformsToProtocol, (void **)&originalConformsToProtocol);
+  if (target && hook) { hook(target, (void *)conformsToProtocol, (void **)&originalConformsToProtocol); return; }
+  // Without hooks (RootHide, exported apps) by the place that the runtime has for a replacement, as compat.c does for the names of types. Both what
+  // depends on packs (the widget of RevenueCat) and the index of conformances get there then.
+  void *integer = core ? dlsym(core, "$sSiN") : nullptr, *hashable = core ? dlsym(core, "$sSHMp") : nullptr;
+  if (!target || !integer || !hashable) return;
+  (void)((decltype(originalConformsToProtocol))target)((const Metadata *)integer, hashable);           // the first call would undo it
+  encore_set_override((const uint32_t *)target, (void *)overridesConformsToProtocol);
 }
 
 } // namespace

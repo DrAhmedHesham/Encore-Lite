@@ -907,11 +907,10 @@ static enc_type_lookup enc_override_type_by_name(size_t request, const char *nam
     return enc_hook_type_by_name(request, name, len, args, substitution, witnesses);
 }
 static int enc_overridden;                      // whether that is done: every name then comes to enc_hook_type_by_name
-static int enc_set_override(const uint32_t *code) {
-    const void *(*lookup)(const char *, size_t, const void *, const void *const *) = (const void *(*)(const char *, size_t, const void *, const void *const *))old_sym("swift_getTypeByMangledNameInContext");
+// `code`: such a function, which was called before, as its first call would overwrite what is set here.
+__attribute__((visibility("hidden"))) int encore_set_override(const uint32_t *code, void *replacement) {
     Dl_info own;
-    if (!code || !lookup || !dladdr(code, &own) || !own.dli_fbase) return 0;
-    lookup("Si", 2, NULL, NULL);            // the first call, if there was none: it would overwrite what is set here
+    if (!code || !dladdr(code, &own) || !own.dli_fbase) return 0;
     for (int i = 0; i < 48; i++) {
         const uint32_t adrp = code[i], ldr = code[i + 1], base = adrp & 31, value = ldr & 31;
         if ((adrp & 0x9f000000) != 0x90000000 || (ldr & 0xffc00000) != 0xf9400000 || (ldr >> 5 & 31) != base) continue;
@@ -927,10 +926,16 @@ static int enc_set_override(const uint32_t *code) {
             ours |= data && (uint8_t *)slot >= data && (uint8_t *)slot + sizeof *slot <= data + size;
         }
         if (!ours || *slot) return 0;
-        __atomic_store_n(slot, (void *)enc_override_type_by_name, __ATOMIC_RELEASE);
-        return enc_overridden = 1;
+        __atomic_store_n(slot, replacement, __ATOMIC_RELEASE);
+        return 1;
     }
     return 0;
+}
+static int enc_set_override(const uint32_t *code) {
+    const void *(*lookup)(const char *, size_t, const void *, const void *const *) = (const void *(*)(const char *, size_t, const void *, const void *const *))old_sym("swift_getTypeByMangledNameInContext");
+    if (!code || !lookup) return 0;
+    lookup("Si", 2, NULL, NULL);
+    return enc_overridden = encore_set_override(code, (void *)enc_override_type_by_name);
 }
 
 // swift_getTypeByMangledName itself. libswiftCore exports it since iOS 15.4: on 15.0 to 15.3 there is no name to ask for, and without it no newer
