@@ -811,3 +811,24 @@ In the patcher:
   `killall chronod`.
 - **Colors of an app's own style.** `Color(_: some ShapeStyle)` (iOS 17) made `.primary` of everything but a `Color`, from a time when the library had no `Color.Resolved`. Apps define their palette as styles
   that look at light and dark: Pickle was black on black (issues 171 and 214). `MobileColor.swift` asks the style now, and gives equal styles the same color.
+
+## What 0.6.10 adds, from the reports after 0.6.9
+
+- **iOS 15: `Dictionary.encode(to:)`** is given its key's `Hashable` table in x5, and the system's own function does not use it. Its only caller there leaves x5 as it was, so 0.6.9's replacement built the
+  dictionary's type with whatever was in it: ChatGPT ended right after signing in (issues 220, 301, 325). `CodingKeys15.c` looks the table up. `scripts/test_coding_keys.sh` counts how often it was missing.
+- **iOS 15.0 to 15.3: memory of tasks** is rounded up to 8 bytes there, since 15.4 to 16. The task of an `async let` lies in it, and `casp` on A12 and later needs a multiple of 16: SIGBUS, with the main
+  thread somewhere else each time and another thread in `runJobInEstablishedExecutorContext` (Claude on 15.0). `TaskMemory15.c` moves what the app asks for, and puts a filler before the task of each
+  `async let`. The library asks for that task's memory itself, so no phone with 15.4 or later can show the crash. `scripts/test_task_memory.sh` tests the rest.
+- **iOS 15: handlers of visible items** are called from two places in UIKit, and an app can set one without the setter (`VisibleItems15.h`; Gemini, issue 220).
+- **iOS 15: toolbars inside of an `AnyView`** are read after the view is made (pull request 309 by ifyz; Minis on 15.0). Content of the app's own is expanded if it has no dynamic properties. Pull request 307,
+  also by ifyz: keyboard reloads inside of a reload, taps beside a composer, sheets behind the keyboard, content types of item providers.
+- **Shaders: `llvm.abs`, `smin`, `smax`, `umin`, `umax`** (LLVM 12) become a comparison and a select (`lowerMinMax`). An A16's compiler does not know `llvm.abs.i32` (Leica LUX, issue 237), and an A11's makes
+  a shader with `llvm.umin.i32` that writes nothing (Gemini's background, issue 287, by GP1250409: seen on an iPhone X with a probe that draws).
+- **Programs that iOS ends at launch although they say they run here.** Linktree is for iOS 15.5 and names a C++ function of iOS 18 (issue 318). `programLacks` in `main.mm` reads the list of names of programs with
+  chained fixups, and such an app is patched like one for a newer iOS. What was found is kept in `programs.plist`.
+- **`UICollectionViewAppIntentsDataSource`** and its like (iOS 18.4) for iOS 16 and 17 (`IntentLists.swift`): a view controller of Outlook conforms to it (issue 323). iOS 15 had them from `inert_module.py`.
+- **iOS 17:** the traits of iOS 26 and 27 (`Traits17.*`; Outlook, issue 330), health requests that iOS refuses are repeated with the types it allows (`HealthTypes.m`; Grok Bot, issue 262), and
+  `writingDirection(strategy:)` (`TextDirection17.swift`; Pachat, issue 262).
+- **More notes in crash reports:** the reason of an Objective-C exception (`ExceptionNote.m`, iOS 15 and 16; iOS 17 has it by itself), and on iOS 15 the types of a forced cast that failed (`CastNote.c`).
+- **Not changed: predicates.** iOS 16 ends an app made with its SDK or a newer one when a predicate calls a method that is not on its list (issue 321). `_predicateSecurityAction` is called directly, not as a method,
+  so it cannot be replaced without a hook in Foundation's code.
