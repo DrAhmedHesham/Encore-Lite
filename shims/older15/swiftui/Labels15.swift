@@ -114,7 +114,15 @@ public struct MenuOrder: Equatable, Hashable, Sendable {
     public static let priority = MenuOrder(kind: 1)
     public static let fixed = MenuOrder(kind: 2)
 }
+private struct MenuOrderKey: EnvironmentKey { static var defaultValue: EncoreSwiftUI16::MenuOrder { .automatic } }
+extension EnvironmentValues {
+    public var menuOrder: EncoreSwiftUI16::MenuOrder { get { self[MenuOrderKey.self] } set { self[MenuOrderKey.self] = newValue } }
+}
 extension View {
+    /// iOS 15.4: no shortcut for nil.
+    @ViewBuilder nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View {
+        if let shortcut { keyboardShortcut(shortcut.key, modifiers: shortcut.modifiers) } else { self }
+    }
     nonisolated public func menuOrder(_ order: EncoreSwiftUI16::MenuOrder) -> some View { self }
     nonisolated public func contextMenu<M: View, P: View>(@ViewBuilder menuItems: () -> M, @ViewBuilder preview: () -> P) -> some View { contextMenu(menuItems: menuItems) }
     nonisolated public func accessibilityActions<Content: View>(@ViewBuilder _ content: () -> Content) -> some View { self }
