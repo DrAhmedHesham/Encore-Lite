@@ -41,7 +41,7 @@ ones, so such apps cannot run on this phone.
 
 - A change to an `@Observable` property invalidates the SwiftUI graph (`shims/mobile/Graph.c`), but nothing
   scheduled the update, so an app that finished loading stayed on its splash screen. `HostingNudge.m` now
-  asks every hosting view for a layout pass after an invalidation, and `ObservationRegistrar.swift` re-refreshes a
+  asks the hosting view of that graph for a layout pass after an invalidation (every hosting view until 0.6.8), and `ObservationRegistrar.swift` re-refreshes a
   view with successive delays of 100, 300 and 900 ms until it reads the changed property again. A read of a title
   during sheet presentation cannot acknowledge a pending change to the rows, even on the same model. With
   `/private/var/tmp/encore-log-observation` present, every observed read/write/refresh is appended to
@@ -760,3 +760,30 @@ In the patcher:
   the iPhone XS, XS Max and XR (issues 228, 231 and 259; probably 262 and a comment on 37): Muse and Coolapk get that segment for a single instruction, and Netflix ended inside the library
   that has it. No other chip was reported. The A12 is the only one that lacks an instruction and has the processor's own check of code pages, which is taken for the reason; there was no
   A12 to try it on. On arm64e chips the code goes into free space behind the load commands, or the instruction stays, as before 0.6.0.
+
+## What 0.6.9 adds, from the reports after 0.6.8
+
+- **Lag in ChatGPT, Claude and Antigravity** (issues 86, 200 and 269) had two causes here, on iOS 15 and 16.
+  *Too much layout:* each change of an observed value had all hosting views in all windows laid out, five times within 640 ms, and the root of the window made anew. An app has a hosting view
+  for each cell of a list. Now only the view whose graph read the value is asked (`HostingNudge.m`: a graph's context is the `ViewGraph` that a hosting view keeps in `viewGraph`), three times.
+  A body that has run again has seen every change; a layout may have read only some (`encoreReaderIsBody`). The window is made anew only if a view on the screen has not answered after all
+  tries. *Searching:* `encore_fast_conformance` left existentials, conditional conformances and classes to the runtime, which walks over 200,000 records for each new pair. SwiftUI asks
+  for each field of each new view whether it is a `DynamicProperty`; ChatGPT has fields of type `any P` everywhere and hundreds of types like `Tagged<UserID, String>`. The index answers those
+  now. `ENCORE_CHECK_CONFORMANCES=1 build_mobile.py FILE` makes a library that compares every answer with the runtime's: none differed in 13 apps.
+  On the iPhone X, an answer of 50 lines in ChatGPT took 8.4 to 9.4 s of the main thread before and 4.4 to 5.0 s now, and the longest stall while scrolling and opening its menus went from 524 to 110 ms.
+- **`CodingKeyRepresentable`** came with iOS 15.4. A dictionary whose keys are a type of the app's own is an object in JSON with it, and a list of keys and values without. ChatGPT could not
+  read the account from its server's answer on iOS 15.0 to 15.3 ("Couldn't complete account setup", issues 220, 277 and 289). `CodingKeys15.swift` has the protocol, and takes the place of the two
+  functions of `Dictionary`. `scripts/test_coding_keys.sh` shows both on a newer iOS 15, with a protocol the system does not know.
+- **Calls to address 0.** `encore-patch.log` says "nothing provides" for a function the app needs and nobody has. All logs of the open issues were read for such names. An `async` one shows in a
+  crash report as frame 0 at 0x0 below `completeTaskWithClosure`; one that is jumped to at the end of a function has the app missing from the stack. Added: DockKit, which camera apps ask at launch
+  (Blackmagic Camera, issue 37; `inert_module.py` writes it, and asking for a dock throws, as on an iPhone without support for one), `CLServiceSession.diagnostics` (Wheelz, issue 267),
+  `synonyms` of intents (Forza Live, issue 281), `ShapeStyle.shadow` on iOS 15 (PandaMessage, issue 236), and some of iOS 15.4. Members of iOS 16 that Apple declares in the type itself and we in
+  an extension have another name: `aliases15.txt` has five more (the scroll indicators' setters).
+- **Names of types.** Every view of UIKit's was asked for its full name, to find one of ChatGPT's. iOS 16 ends in a bad pointer at some types of newer compilers (Shop, issue 286). `encoreIsStruct`
+  reads the name from the type's description. And the remangler follows a null pointer at a reference to a type of the same binary, which now gets its name first (`withoutReferences` in
+  `lookup.cpp`; Twitch, issue 6).
+- **iOS 16 copies image properties with their values**, and the metadata of an HDR gain map cannot be copied (`ImageProperties.m`; MediaStormCamera, issue 283, found by TEAMO233). **Opus without a
+  packet length** is "bad data" before iOS 17 (`OpusFormat.m`; Gemini Live and ChatGPT's voice, issue 288, found by GP1250409). `scripts/test_system_gaps.sh` shows both on a phone.
+- **On iOS 15:** content of a toolbar behind an indirect attribute, as in a pushed page (`SettledValue.c`; Salt Player, issue 250, probably Minis, issue 279). `ImageRenderer` draws the layers itself: asking for the
+  screen as it will be had everything laid out inside of a view's update (ChatGPT after signing in, issue 260). A layout that is asked for again from its `visibleItemsInvalidationHandler`
+  waits for the next turn, as on iOS 16 (`VisibleItems15.h`; Gemini's answers, issue 220).
