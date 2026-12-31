@@ -331,6 +331,22 @@ uint64_t encore_header_room(const Bytes &d) {
     return first;
 }
 
+// Without what nothing on a phone reads, until the header is `excess` bytes shorter: the version of the sources, the list of data in the code (for
+// debuggers), and the note about encryption of a program that is not encrypted any more.
+Bytes encore_shorten_header(Bytes d, uint64_t excess) {
+    for (uint32_t useless : {0x2Au, 0x29u, 0x2Cu}) {
+        if (!excess) break;
+        uint64_t found = 0; uint32_t size = 0;
+        eachCommand(d, [&](uint32_t cmd, uint32_t length, uint64_t at) { if (cmd == useless && (cmd != 0x2C || !load<uint32_t>(d, at + 16))) { found = at; size = length; } });
+        if (!found) continue;
+        const uint32_t count = load<uint32_t>(d, 16), all = load<uint32_t>(d, 20); const uint64_t end = 32ULL + all;
+        memmove(d.data() + found, d.data() + found + size, end - found - size); memset(d.data() + end - size, 0, size);
+        store<uint32_t>(d, 16, count - 1); store<uint32_t>(d, 20, all - size);
+        excess -= std::min<uint64_t>(excess, size);
+    }
+    return d;
+}
+
 Bytes encore_redirect_runtime(Bytes d, bool own) {
     static const std::map<std::string, std::string> names = {{"_swift_getGenericMetadata", "_$encoreGenericMetadata"}, {"_swift_getWitnessTable", "_$encoreWitnessTable"}};
     ImportTable table;
