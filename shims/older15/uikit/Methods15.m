@@ -407,8 +407,26 @@ static void installTransaction(void) {
 
 #import "ItemProviderTypes15.h"
 
+@protocol EncoreSheetEditorEvents <NSObject>
++ (void)observeSheetEditors;
++ (void)checkSheet:(UIViewController *)sheet;
+@end
+
+static Class<EncoreSheetEditorEvents> sheetObserver;
+__attribute__((visibility("hidden"))) void encoreSheetDidAttach(UIViewController *sheet) {
+    [sheetObserver checkSheet:sheet];
+}
+
 __attribute__((constructor)) static void installOlderMethods(void) {
     installProviderTypes();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        Class observer = objc_lookUpClass("EncoreHostedInputObserver");
+        if ([observer respondsToSelector:@selector(observeSheetEditors)] &&
+            [observer respondsToSelector:@selector(checkSheet:)]) {
+            sheetObserver = observer;
+            [sheetObserver observeSheetEditors];
+        }
+    });
     dispatch_block_t install = ^{
         installInitialFlowLayout(NSProcessInfo.processInfo.operatingSystemVersion);
         if (objc_getClass("UIView")) { installOrientation(); installBars(); installSheets(); installViews(); installDelegates(); }

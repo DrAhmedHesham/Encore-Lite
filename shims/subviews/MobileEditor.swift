@@ -229,11 +229,72 @@ import UIKit
 
 // An eager WindowGroup can contain an editing form even when none of its
 // observed models have changed. Listen for focus once per SwiftUI app.
+#if ENCORE_IOS15
+@objc(EncoreHostedInputObserver)
+#endif
 @MainActor final class HostedInputObserver: NSObject {
     static let shared = HostedInputObserver()
     private weak var focusedInput: UITextField?
     private var reveal: DispatchWorkItem?
     private var keyboard: CGRect?
+
+    #if ENCORE_IOS15
+    private weak var composer: UITextView?
+    private weak var pendingSheet: UIViewController?
+
+    @objc static func observeSheetEditors() {
+        NotificationCenter.default.addObserver(shared, selector: #selector(composerFocused(_:)),
+                                               name: UITextView.textDidBeginEditingNotification, object: nil)
+    }
+
+    @objc private func composerFocused(_ notification: Notification) {
+        guard let editor = notification.object as? UITextView,
+              editor.isEditable, !editor.isSecureTextEntry else { return }
+        composer = editor
+    }
+
+    @objc static func checkSheet(_ sheet: UIViewController) {
+        guard sheet.modalPresentationStyle == .pageSheet, sheet !== shared.pendingSheet,
+              let editor = shared.composer, editor.isFirstResponder, shared.keyboard != nil else { return }
+        shared.pendingSheet = sheet
+        let check: @MainActor @Sendable () -> Void = { [weak sheet, weak editor] in
+            guard let sheet, shared.pendingSheet === sheet else { return }
+            shared.pendingSheet = nil
+            guard let editor, editor === shared.composer, let keyboard = shared.keyboard else { return }
+            shared.revealSheet(sheet, editor: editor, keyboard: keyboard)
+        }
+        let scheduled = sheet.transitionCoordinator?.animate(alongsideTransition: nil) { [weak sheet] context in
+            if context.isCancelled {
+                if shared.pendingSheet === sheet { shared.pendingSheet = nil }
+            } else {
+                DispatchQueue.main.async(execute: check)
+            }
+        }
+        if scheduled != true {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(sheet.isBeingPresented ? 650 : 0),
+                                          execute: check)
+        }
+    }
+
+    private func revealSheet(_ sheet: UIViewController, editor: UITextView, keyboard: CGRect) {
+        guard editor.isFirstResponder, editor.isEditable, !editor.isSecureTextEntry,
+              let window = editor.window, window.isKeyWindow, window.windowLevel == .normal,
+              window.windowScene?.activationState == .foregroundActive,
+              let owner = window.rootViewController, owner.presentedViewController === sheet,
+              let root = owner.viewIfLoaded, editor.isDescendant(of: root),
+              !sheet.isBeingPresented, !sheet.isBeingDismissed, sheet.presentedViewController == nil,
+              let content = sheet.viewIfLoaded, content.window === window, !content.isHidden,
+              !editor.isDescendant(of: content) else { return }
+        let box = editor.convert(editor.bounds, to: window)
+        let frame = window.convert(keyboard, from: window.screen.coordinateSpace)
+        guard EditorGeometry.hidesBottomSheet(content.convert(content.bounds, to: window),
+                                              editor: box, keyboard: frame, window: window.bounds),
+              let hit = window.hitTest(CGPoint(x: box.midX, y: box.midY), with: nil),
+              NSStringFromClass(type(of: hit)) == "UIDimmingView",
+              hit.superview === sheet.presentationController?.presentedView?.superview else { return }
+        editor.resignFirstResponder()
+    }
+    #endif
 
     private override init() {
         super.init()
