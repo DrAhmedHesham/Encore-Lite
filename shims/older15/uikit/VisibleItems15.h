@@ -23,6 +23,7 @@ static void invalidateLayoutLater(UICollectionViewLayout *self, SEL command, UIC
 }
 
 static void installVisibleItems(void) {
+    if (originalInvalidateLayout) return;                       // Methods15.m installs again when UIKit comes later: ours would call itself
     Class layout = objc_getClass("UICollectionViewCompositionalLayout");
     Method set = class_getInstanceMethod(objc_getClass("NSCollectionLayoutSection"), @selector(setVisibleItemsInvalidationHandler:));
     Method invalidate = class_getInstanceMethod(layout, @selector(invalidateLayoutWithContext:));
