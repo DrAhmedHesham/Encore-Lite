@@ -9,6 +9,7 @@
 #include <dlfcn.h>
 #include <pthread.h>
 #import "InitialFlowLayout15.h"
+#import "InputReload15.h"
 
 static void add(const char *className, const char *selector, id block, const char *types, BOOL onClass) {
     Class cls = objc_getClass(className);
@@ -429,6 +430,7 @@ __attribute__((constructor)) static void installOlderMethods(void) {
     });
     dispatch_block_t install = ^{
         installInitialFlowLayout(NSProcessInfo.processInfo.operatingSystemVersion);
+        installInputReload(NSProcessInfo.processInfo.operatingSystemVersion);
         if (objc_getClass("UIView")) { installOrientation(); installBars(); installSheets(); installViews(); installDelegates(); }
         installOthers();
         installTransaction();
