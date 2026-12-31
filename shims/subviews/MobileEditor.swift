@@ -241,16 +241,37 @@ import UIKit
     #if ENCORE_IOS15
     private weak var composer: UITextView?
     private weak var pendingSheet: UIViewController?
+    private let backgroundTap = ComposerBackgroundTap()
 
     @objc static func observeSheetEditors() {
-        NotificationCenter.default.addObserver(shared, selector: #selector(composerFocused(_:)),
-                                               name: UITextView.textDidBeginEditingNotification, object: nil)
+        for name in [UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification] {
+            NotificationCenter.default.addObserver(shared, selector: #selector(composerFocusChanged(_:)),
+                                                   name: name, object: nil)
+        }
     }
 
-    @objc private func composerFocused(_ notification: Notification) {
-        guard let editor = notification.object as? UITextView,
-              editor.isEditable, !editor.isSecureTextEntry else { return }
-        composer = editor
+    @objc private func composerFocusChanged(_ notification: Notification) {
+        guard let editor = notification.object as? UITextView else { return }
+        if notification.name == UITextView.textDidEndEditingNotification {
+            guard composer === editor else { return }
+            composer = nil
+        } else {
+            guard editor.isEditable, !editor.isSecureTextEntry else { return }
+            composer = editor
+        }
+        updateBackgroundTap()
+    }
+
+    private func updateBackgroundTap() {
+        var owner = composer?.window?.rootViewController
+        while let sheet = owner?.presentedViewController { owner = sheet }
+        guard let composer, let keyboard, let window = composer.window, window.isKeyWindow,
+              window.windowLevel == .normal, let root = owner?.viewIfLoaded,
+              composer.isDescendant(of: root) else {
+            backgroundTap.stop()
+            return
+        }
+        backgroundTap.watch(composer, in: root, keyboard: root.convert(keyboard, from: window.screen.coordinateSpace))
     }
 
     @objc static func checkSheet(_ sheet: UIViewController) {
@@ -310,6 +331,9 @@ import UIKit
     @objc private func keyboardChanged(_ notification: Notification) {
         keyboard = notification.name == UIResponder.keyboardDidHideNotification ? nil :
             notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        #if ENCORE_IOS15
+        updateBackgroundTap()
+        #endif
         scheduleReveal()
     }
 
