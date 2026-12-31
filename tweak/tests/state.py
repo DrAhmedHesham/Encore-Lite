@@ -194,6 +194,45 @@ def libraries(phone):
     assert [Path(p).parent.name for p in waits] == ['lacks'], waits
 
 
+def encrypted(program):
+    """Says that a program is encrypted, as the App Store's are. What is in it stays readable, the lists of names are in the App Store's too."""
+    d, at = bytearray(program.read_bytes()), 32
+    for _ in range(struct.unpack_from('<I', d, 16)[0]):
+        command, size = struct.unpack_from('<II', d, at)
+        if command == 0x2c:
+            struct.pack_into('<I', d, at + 16, 1)
+            program.write_bytes(d)
+            return
+        at += size
+    raise AssertionError('no LC_ENCRYPTION_INFO_64')
+
+
+def programs(phone):
+    """So is one whose program says that it runs on this iOS, and names a function that this one lacks (Linktree, issue 318). What was found is kept."""
+    phone.more = {'ENCORE_TEST_IOS': '16.7'}
+    stub = phone.root / 'System.tbd'
+    stub.write_text("--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios ]\ninstall-name: '/usr/lib/libSystem.B.dylib'\nexports:\n"
+                    "  - targets: [ arm64-ios ]\n    symbols: [ _encore_not_there, _getpid, dyld_stub_binder ]\n...\n")
+    lacks, weak = 'int encore_not_there(void); int main(void) { return encore_not_there(); }', 'int encore_not_there(void) __attribute__((weak_import)); int main(void) { return encore_not_there ? 1 : 0; }'
+    # name: source, the SDK it was made with, how it names functions. The older way looks a function up when it is called, so the app opens.
+    cases = {'lacks': (lacks, '99.0', '-fixup_chains'), 'has': ('int getpid(void); int main(void) { return getpid(); }', '99.0', '-fixup_chains'), 'weak': (weak, '99.0', '-fixup_chains'),
+             'old': (lacks, '15.0', '-fixup_chains'), 'lazy': (lacks, '99.0', '-no_fixup_chains')}
+    for name, (source, sdk, fixups) in cases.items():
+        path = phone.app(name, minimum='15.0')
+        (path.parent / 'main.c').write_text(source)
+        subprocess.run(['clang', '-target', 'arm64-apple-ios15.0', '-nostdlib', '-isysroot', '/', '-Wl,-platform_version,ios,15.0,' + sdk, '-Wl,' + fixups, path.parent / 'main.c', stub, '-o', path / 'App'],
+                       check=True, capture_output=True)
+        encrypted(path / 'App')
+    whole(phone, 'programs')
+    listed = {a['id'] for a in plistlib.loads((phone.state / 'status.plist').read_bytes())}
+    assert listed == {'com.example.lacks'}, listed
+    kept = {Path(k).parent.name: v[1] for k, v in plistlib.loads((phone.state / 'programs.plist').read_bytes()).items()}
+    assert kept == {n: n == 'lacks' for n in cases}, kept
+    shutil.rmtree(phone.apps / 'lacks')
+    phone.auto()
+    assert not phone.listed(), phone.listed()
+
+
 def left_out(phone):
     """The App Store leaves Swift's Span library out for iOS 26, which the phone reports. An app that fits this iOS does not open without it."""
     span = 'libswiftCompatibilitySpan.dylib'
@@ -466,7 +505,7 @@ def shared(phone):
 
 
 def main():
-    cases = [(c, '16') for c in (already, picked, upgraded, shared, stopped, anyway, libraries, left_out, nowhere, itself, somewhere, a_file, impossible, arrival, replaced, asked, later)] + [(c, '17') for c in (already, picked, upgraded, nowhere, late, arrival, anyway, stopped)]
+    cases = [(c, '16') for c in (already, picked, upgraded, shared, stopped, anyway, libraries, programs, left_out, nowhere, itself, somewhere, a_file, impossible, arrival, replaced, asked, later)] + [(c, '17') for c in (already, picked, upgraded, nowhere, late, arrival, anyway, stopped)]
     cases += [(c, '15.6') for c in (isolated, allApps, exportFails)]
 
     def one(case):

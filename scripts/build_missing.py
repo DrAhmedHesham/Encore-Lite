@@ -455,6 +455,7 @@ def compile_objects(work, modern=False, ios15=False):
         older16_sources = [('WebSignIn', '_AuthenticationServices_SwiftUI'), ('Purchases', 'StoreKit')]
         if not ios15:
             older16_sources.append(('Foreground', 'AppIntents'))
+            older16_sources.append(('IntentLists', '_AppIntents_UIKit'))        # iOS 15 has all of it from inert_module.py
         for source, abi in older16_sources:
             sw('Encore' + source, ['../older16/%s.swift' % source], 'older-%s.o' % source, abi)
         # Modules written like the system's own, whose SDK versions are closed to Catalyst or already have what is added here.

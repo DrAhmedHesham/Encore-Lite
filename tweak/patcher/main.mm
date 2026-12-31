@@ -799,9 +799,57 @@ static uint32_t librariesNeed(NSString *app, uint32_t host) {
     if (whole) known[key] = need;
     return need;
 }
+// Whether iOS ends the program as it is opened, because it names a function that this iOS does not have. It can say that it runs here all the same:
+// Linktree is for iOS 15.5, and a library in its program was built with a C++ function of iOS 18 (issue 318). Only for programs with chained fixups, for
+// those iOS looks up all names at once. Of a program that can have hundreds of megabytes, this reads the load commands and that list.
+static bool programLacks(NSString *path) {
+    static std::mutex one; static std::unique_ptr<ExportSource> exports;
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW); struct stat st;
+    if (fd < 0) return false;
+    if (fstat(fd, &st)) { close(fd); return false; }
+    Bytes d = commandsOf(path);
+    uint32_t count = 0, built = 0, list[2] = {0}; size_t names = 0;
+    if (!d.empty()) memcpy(&count, d.data() + 16, 4);
+    for (size_t at = 32, i = 0; i < count && at + 16 <= d.size(); i++) {
+        uint32_t c[4]; memcpy(c, d.data() + at, 16);
+        if (c[1] < 8) break;
+        if (c[0] == 0x32 && at + 20 <= d.size()) memcpy(&built, d.data() + at + 16, 4);         // LC_BUILD_VERSION: what it was made with
+        if (c[0] == 0x80000034) { names = at; memcpy(list, c + 2, 8); }                         // LC_DYLD_CHAINED_FIXUPS
+        at += c[1];
+    }
+    bool found = names && list[1] && list[1] < (128u << 20) && (off_t)list[0] + list[1] <= st.st_size;
+    if (found) {                                                // the list right behind the load commands
+        const uint32_t place = (uint32_t)((d.size() + 15) & ~(size_t)15);
+        memcpy(d.data() + names + 8, &place, 4); d.resize(place + list[1]);
+        found = pread(fd, d.data() + place, list[1], list[0]) == (ssize_t)list[1];
+    }
+    close(fd);
+    if (!found || (built && built <= hostVersion())) return false;
+    std::lock_guard<std::mutex> lock(one);
+    try { if (!exports) exports = encore_cache_exports(); return encore_lacks(d, *exports); } catch (const std::exception &) { return false; }
+}
+// Kept from one run to the next in programs.plist, as this is asked for every app that is not patched. Written only when something is new: a change
+// in this folder can start the next run (RootHide).
+static NSString *statePath(NSString *name);
+static bool programLacksKept(const App &a) {
+    static std::mutex one; static NSMutableDictionary *known;
+    NSString *program = [a.path stringByAppendingPathComponent:a.executable], *file = statePath(@"programs.plist"); struct stat st;
+    if (stat(program.fileSystemRepresentation, &st)) return false;
+    NSString *now = [NSString stringWithFormat:@"%lld %lld %u", (long long)st.st_mtimespec.tv_sec, (long long)st.st_size, hostVersion()];
+    std::lock_guard<std::mutex> lock(one);
+    if (!known) known = [NSMutableDictionary dictionaryWithContentsOfFile:file] ?: [NSMutableDictionary dictionary];
+    NSArray *old = known[a.path];
+    if ([old isKindOfClass:NSArray.class] && old.count == 2 && [old[0] isEqual:now]) return [old[1] boolValue];
+    const bool lacks = programLacks(program);
+    known[a.path] = @[now, @(lacks)];
+    for (NSString *path in known.allKeys) if (access(path.fileSystemRepresentation, F_OK)) [known removeObjectForKey:path];
+    [known writeToFile:file atomically:YES];                    // the control app may not, and does not need to
+    return lacks;
+}
 // The same for the app as a whole: its libraries and its program.
 static uint32_t appNeeds(const App &a, uint32_t host) {
-    return std::max(librariesNeed(a.path, host), spanLeftOut(a.path, [a.path stringByAppendingPathComponent:a.executable]) ? kSpanSystem : 0);
+    const uint32_t need = std::max(librariesNeed(a.path, host), spanLeftOut(a.path, [a.path stringByAppendingPathComponent:a.executable]) ? kSpanSystem : 0);
+    return need || !programLacksKept(a) ? need : ((host >> 16) + 1) << 16;         // a newer one, which is not known: its Info.plist is wrong
 }
 static std::vector<App> installedApps() {
     const uint32_t host = hostVersion();
