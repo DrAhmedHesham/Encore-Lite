@@ -332,8 +332,11 @@ uint64_t encore_header_room(const Bytes &d) {
 }
 
 // Without what nothing on a phone reads, until the header is `excess` bytes shorter: the version of the sources, the list of data in the code (for
-// debuggers), and the note about encryption of a program that is not encrypted any more.
+// debuggers), and the note about encryption of a program that is not encrypted any more. If that is not enough it stays as it is: Uber's has 19 KB.
 Bytes encore_shorten_header(Bytes d, uint64_t excess) {
+    uint64_t spare = 0;
+    eachCommand(d, [&](uint32_t cmd, uint32_t length, uint64_t at) { if (cmd == 0x2A || cmd == 0x29 || (cmd == 0x2C && !load<uint32_t>(d, at + 16))) spare += length; });
+    if (spare < excess) return d;
     for (uint32_t useless : {0x2Au, 0x29u, 0x2Cu}) {
         if (!excess) break;
         uint64_t found = 0; uint32_t size = 0;
