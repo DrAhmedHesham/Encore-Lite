@@ -12,6 +12,9 @@
 // code are ports of swift-6.4.2 stdlib/public/runtime/MetadataLookup.cpp and ProtocolConformance.cpp that
 // construct metadata through public runtime entry points (packs.cpp makes swift_getGenericMetadata pack-aware).
 // build_proto.py links this with a private copy of the demangler and keeps only encore_resolve_type_name global.
+#ifdef ENCORE_SYSTEM_17
+#define encore_resolve_type_name encore_decode_type_name    // asked by tweak/ios17/compat/TypeNames17.cpp
+#endif
 #include "../../../../shims/common/ElleKit.h"
 #include "Private.h"   // MetadataPackOrValue, TypeReferenceOwnership
 #include "swift/ABI/Metadata.h"
@@ -924,7 +927,12 @@ const WitnessTable *conformsToProtocol(const Metadata *type, const void *protoco
   return reinterpret_cast<const WitnessTable *>(swift_allocateWitnessTablePack(tables.data(), tables.size()));
 }
 
-__attribute__((constructor)) void installConformanceHook() {
+#ifndef ENCORE_SYSTEM_17        // compat.c does this part there, with the older spelling of the name (tweak/ios17/compat/PackNames17.cpp)
+__attribute__((constructor))
+#else
+__attribute__((unused))
+#endif
+void installConformanceHook() {
   void *core = dlopen("/usr/lib/swift/libswiftCore.dylib", RTLD_LAZY | RTLD_NOLOAD);
   void *target = core ? dlsym(core, "swift_conformsToProtocol") : nullptr;
   auto hook = encoreHookFunction();
