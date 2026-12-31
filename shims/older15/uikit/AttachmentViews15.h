@@ -55,7 +55,7 @@ static CGRect attachmentFrame15(UITextView *view, NSTextAttachment *attachment, 
         NSUInteger index = [storage.string rangeOfString:@"\uFFFC" options:NSLiteralSearch range:chars].location;
         if (index == NSNotFound) break;
         chars = NSMakeRange(index + 1, end - index - 1);
-        NSTextAttachment *attachment = [storage attribute:NSAttachmentAttributeName atIndex:index effectiveRange:NULL];
+        NSTextAttachment *attachment = [storage attribute:@"NSAttachment" atIndex:index effectiveRange:NULL];     // NSAttachmentAttributeName: the Mac has it in AppKit
         if (!viewAttachment15(attachment)) continue;
         NSUInteger glyph = [layout glyphIndexForCharacterAtIndex:index];
         if (!NSLocationInRange(glyph, glyphs)) continue;
