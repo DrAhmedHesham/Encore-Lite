@@ -12,5 +12,6 @@ _swift_asyncLet_begin
 _swift_asyncLet_consume
 _swift_asyncLet_consume_throwing
 _swift_asyncLet_finish
+_swift_dynamicCast
 _swift_task_alloc
 _swift_task_dealloc
