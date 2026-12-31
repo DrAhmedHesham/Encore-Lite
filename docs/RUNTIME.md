@@ -789,3 +789,23 @@ In the patcher:
   waits for the next turn, as on iOS 16 (`VisibleItems15.h`; Gemini's answers, issue 220). A style of `LabeledContent` that
   has one in its own body gets the next style further out for it; it got itself, until the stack was used up (ChatGPT's account page, issue 290; `tests/mobile/LabeledStyles.swift`). Views of text
   attachments are placed in texts of the older engine (`AttachmentViews15.h`, pull request 295 by ifyz; the pictures in LINUX DO's posts, issue 218).
+- **iOS 15: a conformance that depends on a pack** (`extension Row: Hashable where repeat each Part: Hashable`) comes from the compiler of Xcode 27.2 without the room where the runtime keeps
+  its notes (`GenericWitnessTable::PrivateData` is 0). iOS 16 keeps them elsewhere, iOS 15 follows the empty reference: Claude ended as soon as its text field for a message was drawn (issue 301).
+  `straightenConformance` in `packs.cpp` gives it a room. `scripts/test_pack_conformances.sh` makes such conformances and runs them on a phone.
+- **iOS 15 without hooks: `any A<T> & B`.** The text of such a type ends "`_`...`p`" and not "`_p`", which `enc_shape_prefix` in `compat.c` did not know, so the type was NULL (Spotify with an
+  account, issue 304; seen in its program, not on a phone). It follows the rules of Swift's demangler now; `scripts/test_shape_names.sh` compares it with that, also for programs of apps.
+- **Ports of threads.** `writeImage` pauses the other threads. One that had ended in that moment was replaced by our own in the list, whose port was then given back twice. iOS may end an app for
+  that without a crash report (issue 297).
+- **AlarmKit** (iOS 26) in a widget: a `WidgetBundle` makes the types of all its widgets at once, and one for an alarm had a NULL conformance (Claude Duet, issue 298). `AlarmKit.swift` has the types; asking
+  for alarms is answered with "denied". Also new: `AnimatableValues`, `IntentModes.Current`, `NWPath.linkQuality` (the widget of CLEAR) and `AsyncStream.Continuation: Hashable`.
+  `killall chronod` has iOS load the widgets of all apps, which is a quick test of them.
+- **iOS 17** reads names with the library's own reader (`lookup.cpp`) when its Swift cannot: generic types with `~Copyable` (Claude's microphone, issue 299, by oryanfang).
+- **Notes in crash reports.** A report has no log, and iOS leaves out what a library puts into `__crash_info`. It does name the queues of all threads: `encore_crash_note` (`CrashNote.c`) has a thread
+  wait on a queue named after what went wrong. Look for `"queue":"encore: ...` in a report. It is used for shaders that do not compile and for type names that cannot be read.
+- **Headers.** iOS refuses a program on some phones when its load commands need more than 16 KB. Three that nothing on a phone reads are left out then (`encore_shorten_header`): Claude 1.261225 has 16,384 bytes now
+  on iOS 15 instead of 16,416.
+- **Protocol checks without hooks.** On RootHide and in exported apps `swift_conformsToProtocol` stayed the runtime's own, so conformances that depend on packs ended an app (the widget of
+  RevenueCat) and the index of conformances was not used. Like the function that reads type names it has a place for a replacement (`encore_set_override`), on 15.0, 15.8 and 16.7 alike.
+- **Open: the widget of Claude 1.261225 on iOS 15 and 16.0**, with and without hooks, also with 0.6.8. `TupleWidget` with 12 widgets is copied from memory that does not hold it: the third widget's name (offset 16 of 72)
+  is an address in SwiftUI's code. The size is right, the app's own code for the layout agrees with the runtime, and the app's `body` writes the name. It works on 16.7. To cause it: `uicache -p` the app, then
+  `killall chronod`.

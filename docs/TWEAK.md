@@ -326,7 +326,7 @@ share sheet with it. It works from an app that is patched already or not yet; th
 `/private/var/tmp/encore-exports` and is removed after sharing, or after a day.
 
 - What is still encrypted is decrypted. `EncoreApps16`, the libraries it needs and `EncoreUIKit16` are in `Frameworks/e`, a real folder.
-- `MinimumOSVersion` becomes the iOS 16 version it was exported on, because an older one may lack more. What it was is in `EncoreMinimumOSVersion`.
+- `MinimumOSVersion` becomes the iOS version it was exported on, because an older one may lack more. What it was is in `EncoreMinimumOSVersion`.
 - Extensions of kinds iOS 16 does not know, the Apple Watch app and the App Store's signatures are left out.
 - It is signed ad hoc with the app's own entitlements, without those for jailbreaks. TrollStore or a signing tool signs it again.
 
