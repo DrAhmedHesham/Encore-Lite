@@ -245,15 +245,69 @@ bool mayNeedResolver(const char *name, size_t len) {
 
 const void *systemSymbol(const std::string &name) { return dlsym(RTLD_DEFAULT, name.c_str()); }
 
+// A context as it is written in a name: module and names from the outside to the inside. Null for what has no name of its own.
+NodePointer contextNode(const ContextDescriptor *context, Demangler &dem) {
+  if (!context) return nullptr;
+  if (auto module = dyn_cast<ModuleContextDescriptor>(context))
+    return dem.createNode(Node::Kind::Module, StringRef(module->Name.get()));
+  Node::Kind kind;
+  const char *name;
+  if (auto type = dyn_cast<TypeContextDescriptor>(context)) {
+    kind = context->getKind() == ContextDescriptorKind::Class  ? Node::Kind::Class
+           : context->getKind() == ContextDescriptorKind::Enum ? Node::Kind::Enum
+                                                               : Node::Kind::Structure;
+    name = type->Name.get();
+  } else if (auto protocol = dyn_cast<ProtocolDescriptor>(context)) {
+    kind = Node::Kind::Protocol;
+    name = protocol->Name.get();
+  } else {
+    return nullptr;
+  }
+  NodePointer parent = contextNode(context->Parent.get(), dem);
+  if (!parent) return nullptr;
+  auto node = dem.createNode(kind);
+  node->addChild(parent, dem);
+  node->addChild(dem.createNode(Node::Kind::Identifier, StringRef(name)), dem);
+  return node;
+}
+
+// The remangler ends in a null pointer at a symbolic reference, which stands for a type of the same binary anywhere in the name
+// (Twitch, issue 6). It gets the names instead; null if there is none.
+NodePointer withoutReferences(NodePointer node, Demangler &dem, unsigned depth = 0) {
+  if (!node || depth > 256) return nullptr;
+  switch (node->getKind()) {
+  case Node::Kind::TypeSymbolicReference:
+  case Node::Kind::ProtocolSymbolicReference:
+    return contextNode((const ContextDescriptor *)node->getIndex(), dem);
+  case Node::Kind::OpaqueTypeDescriptorSymbolicReference:
+  case Node::Kind::ObjectiveCProtocolSymbolicReference:
+  case Node::Kind::UniqueExtendedExistentialTypeShapeSymbolicReference:
+  case Node::Kind::NonUniqueExtendedExistentialTypeShapeSymbolicReference:
+    return nullptr;
+  default:
+    break;
+  }
+  if (!node->getNumChildren()) return node;
+  auto copy = dem.createNode(node->getKind());
+  for (NodePointer child : *node) {
+    NodePointer written = withoutReferences(child, dem, depth + 1);
+    if (!written) return nullptr;
+    copy->addChild(written, dem);
+  }
+  return copy;
+}
+
 std::string remangle(NodePointer node, Demangler &dem) {
+  node = withoutReferences(node, dem);
+  if (!node) return std::string();
   auto mangling = mangleNode(node, Mangle::ManglingFlavor::Default);
   return mangling.isSuccess() ? mangling.result() : std::string();
 }
 
 // The exported descriptor of a context named textually (other modules' types are referenced this way).
 const ContextDescriptor *findDescriptor(NodePointer node, Demangler &dem) {
+  if (node && node->getKind() == Node::Kind::Type) node = node->getNumChildren() ? node->getChild(0) : nullptr;
   if (!node) return nullptr;
-  if (node->getKind() == Node::Kind::Type) node = node->getChild(0);
   switch (node->getKind()) {
   case Node::Kind::TypeSymbolicReference:
   case Node::Kind::ProtocolSymbolicReference:
