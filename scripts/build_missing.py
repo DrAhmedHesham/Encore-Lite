@@ -273,6 +273,7 @@ def compile_objects(work, modern=False, ios15=False):
             c('../older15/runtime/SettledValue.c', cdesk, False)
             c('../older15/runtime/StrictTables.c', cdesk, False)
             c('../older15/runtime/CodingKeys15.c', cdesk, False)
+            c('../older15/runtime/TaskMemory15.c', cdesk, False)
             c('../older15/frameworks/PathShapes15.c', cdesk, False)
             for source in ('EditMenu15.m', 'Classes15.m', 'Methods15.m'):
                 c('../older15/uikit/' + source)
