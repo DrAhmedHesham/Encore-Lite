@@ -143,6 +143,7 @@ SALVAGED = [
     ('EncoreStoreKitMore', ['missing/storeui/StoreKitMore.swift'], 'StoreKit', []),
     ('EncoreMapKitMissing', ['missing/swiftui/MapKitContent.swift'], '_MapKit_SwiftUI', []),
     ('EncoreMore17', ['../tweak/ios17/compat/More17.swift'], 'SwiftUI', []),
+    ('EncoreTextDirection', ['../tweak/ios17/compat/TextDirection17.swift'], 'SwiftUI', ['-enable-experimental-feature', 'ModuleSelector']),
     ('EncoreGlass', ['../tweak/ios17/compat/Glass17.swift', '../tweak/ios17/compat/Text26.swift', 'missing/swiftui/Corners26.swift'], 'SwiftUI', ['-enable-experimental-feature', 'ModuleSelector']),
     ('EncoreCorners', ['missing/uikit/Corners26.swift'], 'UIKit', []),
     ('EncoreSpeech', ['missing/frameworks/Speech26.swift'], 'Speech', []),
