@@ -809,3 +809,5 @@ In the patcher:
 - **Open: the widget of Claude 1.261225 on iOS 15 and 16.0**, with and without hooks, also with 0.6.8. `TupleWidget` with 12 widgets is copied from memory that does not hold it: the third widget's name (offset 16 of 72)
   is an address in SwiftUI's code. The size is right, the app's own code for the layout agrees with the runtime, and the app's `body` writes the name. It works on 16.7. To cause it: `uicache -p` the app, then
   `killall chronod`.
+- **Colors of an app's own style.** `Color(_: some ShapeStyle)` (iOS 17) made `.primary` of everything but a `Color`, from a time when the library had no `Color.Resolved`. Apps define their palette as styles
+  that look at light and dark: Pickle was black on black (issues 171 and 214). `MobileColor.swift` asks the style now, and gives equal styles the same color.
