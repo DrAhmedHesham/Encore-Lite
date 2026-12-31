@@ -405,7 +405,10 @@ static void installTransaction(void) {
     });
 }
 
+#import "ItemProviderTypes15.h"
+
 __attribute__((constructor)) static void installOlderMethods(void) {
+    installProviderTypes();
     dispatch_block_t install = ^{
         installInitialFlowLayout(NSProcessInfo.processInfo.operatingSystemVersion);
         if (objc_getClass("UIView")) { installOrientation(); installBars(); installSheets(); installViews(); installDelegates(); }
