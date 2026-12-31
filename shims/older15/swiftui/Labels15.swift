@@ -53,24 +53,31 @@ public struct AutomaticLabeledContentStyle: LabeledContentStyle {
     }
 }
 extension LabeledContentStyle where Self == AutomaticLabeledContentStyle { public static var automatic: AutomaticLabeledContentStyle { .init() } }
+// The styles around a view, the nearest one last. A style that has a LabeledContent in its own body gets the next one further out for it, as on
+// iOS 16; with one style for everything it asked for itself until the stack was used up (ChatGPT's account page, issue 290).
+private typealias EncoreLabeledContentMake = @MainActor (EncoreSwiftUI16::LabeledContentStyleConfiguration) -> AnyView
 private struct EncoreLabeledContentStyleKey: EnvironmentKey {
-    nonisolated(unsafe) static let defaultValue: @MainActor (EncoreSwiftUI16::LabeledContentStyleConfiguration) -> AnyView = { AnyView(AutomaticLabeledContentStyle().makeBody(configuration: $0)) }
+    nonisolated(unsafe) static let defaultValue: [EncoreLabeledContentMake] = []
 }
 extension EnvironmentValues {
-    fileprivate var encoreLabeledContentStyle: @MainActor (EncoreSwiftUI16::LabeledContentStyleConfiguration) -> AnyView {
+    fileprivate var encoreLabeledContentStyles: [EncoreLabeledContentMake] {
         get { self[EncoreLabeledContentStyleKey.self] }
         set { self[EncoreLabeledContentStyleKey.self] = newValue }
     }
 }
 private struct EncoreLabeledContentBody: View {
     let configuration: EncoreSwiftUI16::LabeledContentStyleConfiguration
-    private var style = Environment(\.encoreLabeledContentStyle)
+    private var styles = Environment(\.encoreLabeledContentStyles)
     init(configuration: EncoreSwiftUI16::LabeledContentStyleConfiguration) { self.configuration = configuration }
-    var body: AnyView { style.wrappedValue(configuration) }
+    var body: AnyView {
+        let around = styles.wrappedValue
+        guard let nearest = around.last else { return AnyView(AutomaticLabeledContentStyle().makeBody(configuration: configuration)) }
+        return AnyView(nearest(configuration).environment(\.encoreLabeledContentStyles, Array(around.dropLast())))
+    }
 }
 extension View {
     nonisolated public func labeledContentStyle<S: EncoreSwiftUI16::LabeledContentStyle>(_ style: S) -> some View {
-        environment(\.encoreLabeledContentStyle) { AnyView(style.makeBody(configuration: $0)) }
+        transformEnvironment(\.encoreLabeledContentStyles) { $0.append { AnyView(style.makeBody(configuration: $0)) } }
     }
 }
 
