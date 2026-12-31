@@ -792,8 +792,8 @@ In the patcher:
 - **iOS 15: a conformance that depends on a pack** (`extension Row: Hashable where repeat each Part: Hashable`) comes from the compiler of Xcode 27.2 without the room where the runtime keeps
   its notes (`GenericWitnessTable::PrivateData` is 0). iOS 16 keeps them elsewhere, iOS 15 follows the empty reference: Claude ended as soon as its text field for a message was drawn (issue 301).
   `straightenConformance` in `packs.cpp` gives it a room. `scripts/test_pack_conformances.sh` makes such conformances and runs them on a phone.
-- **iOS 15 without hooks: `any A<T> & B`.** The text of such a type ends "`_`...`p`" and not "`_p`", which `enc_shape_prefix` in `compat.c` did not know, so the type was NULL (Spotify with an
-  account, issue 304; seen in its program, not on a phone). It follows the rules of Swift's demangler now; `scripts/test_shape_names.sh` compares it with that, also for programs of apps.
+- **iOS 15: `any A<T> & B`.** The text of such a type ends "`_`...`p`" and not "`_p`", which `enc_shape_prefix` in `compat.c` did not know, so the type was NULL (Spotify with an
+  account, issues 304 and 313, with and without hooks; seen in its program, not on a phone). It follows the rules of Swift's demangler now; `scripts/test_shape_names.sh` compares it with that, also for programs of apps.
 - **Ports of threads.** `writeImage` pauses the other threads. One that had ended in that moment was replaced by our own in the list, whose port was then given back twice. iOS may end an app for
   that without a crash report (issue 297).
 - **AlarmKit** (iOS 26) in a widget: a `WidgetBundle` makes the types of all its widgets at once, and one for an alarm had a NULL conformance (Claude Duet, issue 298). `AlarmKit.swift` has the types; asking
