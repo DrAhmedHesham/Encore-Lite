@@ -786,4 +786,6 @@ In the patcher:
   packet length** is "bad data" before iOS 17 (`OpusFormat.m`; Gemini Live and ChatGPT's voice, issue 288, found by GP1250409). `scripts/test_system_gaps.sh` shows both on a phone.
 - **On iOS 15:** content of a toolbar behind an indirect attribute, as in a pushed page (`SettledValue.c`; Salt Player, issue 250, probably Minis, issue 279). `ImageRenderer` draws the layers itself: asking for the
   screen as it will be had everything laid out inside of a view's update (ChatGPT after signing in, issue 260). A layout that is asked for again from its `visibleItemsInvalidationHandler`
-  waits for the next turn, as on iOS 16 (`VisibleItems15.h`; Gemini's answers, issue 220).
+  waits for the next turn, as on iOS 16 (`VisibleItems15.h`; Gemini's answers, issue 220). A style of `LabeledContent` that
+  has one in its own body gets the next style further out for it; it got itself, until the stack was used up (ChatGPT's account page, issue 290; `tests/mobile/LabeledStyles.swift`). Views of text
+  attachments are placed in texts of the older engine (`AttachmentViews15.h`, pull request 295 by ifyz; the pictures in LINUX DO's posts, issue 218).
