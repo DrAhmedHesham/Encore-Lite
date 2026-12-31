@@ -690,7 +690,13 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     // Patched by an older version, whose library had what this one leaves to iOS 16: the library that has it.
     auto returnedTo = [&](const Import &e) -> std::string {
         const std::string &n = e.name;
-        if (e.library != S.compatPath || inExports(n) || reexported(n)) return "";
+        if (e.library != S.compatPath || reexported(n)) return "";
+        if (inExports(n)) {     // also a name that both have and no list gives to ours, such as MusicLibrary.Error from iOS 16.4 on
+            const std::string module = mangledModule(n);
+            if (!S.forced.count(n) && !S.catalog.count(module + "\t" + n) && !known(found.missing, module, n))
+                for (auto &l : libs) if (isSystem(l) && encore_library_leaf(l) == module && sys.has(l, n)) return l;
+            return "";
+        }
         for (auto &l : libs) if (l != S.compatPath && isSystem(l) && sys.has(l, n)) return l;
         for (auto &o : found.overlay) if (o.second.count(n)) return "/usr/lib/swift/libswift" + o.first + ".dylib";
         if (starts(n, "_$s")) for (auto &o : sys.overlays()) if (sys.has(o, n)) return o;
