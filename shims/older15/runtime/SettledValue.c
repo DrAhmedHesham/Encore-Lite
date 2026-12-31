@@ -12,7 +12,8 @@ typedef struct { const uintptr_t *const *type; uint8_t *body; } AttributeInfo;
 typedef struct { const void *value; _Bool changed; } Value;
 static AttributeInfo (*infoOf)(uint32_t);
 static uint8_t (*stateOf)(uint32_t);
-enum { kDirty = 1 };
+static uint32_t (*sourceOf)(uint32_t);
+enum { kDirty = 1, kUpdating = 4 };
 
 static const char *nameAt(const int32_t *field) { return *field ? (const char *)field + *field : ""; }
 
@@ -55,16 +56,25 @@ static uint32_t readyPhase(uint32_t phase) {
 }
 
 typedef struct { uint32_t *place, before; } Change;
-static int settle(uint32_t attribute, Change *changes, int count, int room, int depth) {
-    if (depth > 12 || (attribute & 3) || !(stateOf(attribute) & kDirty)) return count;
+static int settle(uint32_t attribute, Change *changes, int count, int room, int depth, _Bool *defer) {
+    // A key path into AnyView's child can start with one or more offset attributes.
+    while ((attribute & 3) == 1 && sourceOf && depth < 12) {
+        attribute = sourceOf(attribute);
+        depth++;
+    }
+    if (depth > 12 || !attribute || (attribute & 3) || !(stateOf(attribute) & kDirty)) return count;
     Field fields[8]; const char *rule = "";
     const int n = fieldsOf(attribute, fields, 8, &rule);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < n && !*defer; i++) {
         const uint32_t read = *fields[i].place;
-        if (!strcmp(rule, "DynamicBody") && strstr(fields[i].name, "phase")) {
+        // AnyViewContainer is building this child. Reading the child's info now would
+        // enter the same container again before it has finished producing that info.
+        if (!strcmp(rule, "AnyViewChild") && !strcmp(fields[i].name, "_info")) {
+            *defer = read && !(read & 3) && (stateOf(read) & kUpdating);
+        } else if (!strcmp(rule, "DynamicBody") && strstr(fields[i].name, "phase")) {
             const uint32_t ready = stateOf && !(read & 3) && (stateOf(read) & kDirty) ? readyPhase(read) : 0;
             if (ready && count < room) { changes[count++] = (Change){fields[i].place, read}; *fields[i].place = ready; }
-        } else count = settle(read, changes, count, room, depth + 1);
+        } else count = settle(read, changes, count, room, depth + 1, defer);
     }
     return count;
 }
@@ -74,11 +84,13 @@ __attribute__((visibility("hidden"))) const void *encore_settled_value(uint32_t 
     if (!get) {
         infoOf = (AttributeInfo (*)(uint32_t))dlsym(RTLD_DEFAULT, "AGGraphGetAttributeInfo");
         stateOf = (uint8_t (*)(uint32_t))dlsym(RTLD_DEFAULT, "AGGraphGetValueState");
+        sourceOf = (uint32_t (*)(uint32_t))dlsym(RTLD_DEFAULT, "AGGraphGetIndirectAttribute");
         get = (Value (*)(uint32_t, uint32_t, const void *))dlsym(RTLD_DEFAULT, "AGGraphGetValue");
     }
     Change changes[8]; int count = 0;
-    if (infoOf && stateOf) count = settle(attribute, changes, 0, 8, 0);
-    const void *value = get(attribute, 0, type).value;
+    _Bool defer = 0;
+    if (infoOf && stateOf) count = settle(attribute, changes, 0, 8, 0, &defer);
+    const void *value = defer || !get ? NULL : get(attribute, 0, type).value;
     while (count--) *changes[count].place = changes[count].before;
     return value;
 }
