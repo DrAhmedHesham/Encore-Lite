@@ -269,6 +269,7 @@ def compile_objects(work, modern=False, ios15=False):
             c('../older15/runtime/Unique.c', cdesk, False)
             c('../older15/runtime/SettledValue.c', cdesk, False)
             c('../older15/runtime/StrictTables.c', cdesk, False)
+            c('../older15/runtime/CodingKeys15.c', cdesk, False)
             c('../older15/frameworks/PathShapes15.c', cdesk, False)
             for source in ('EditMenu15.m', 'Classes15.m', 'Methods15.m'):
                 c('../older15/uikit/' + source)
@@ -394,6 +395,13 @@ def compile_objects(work, modern=False, ios15=False):
                        ROOT / 'shims/older15/runtime/Clock16.swift', '-o', 'Duration.o'])
             objects.append(work / 'Duration.o')
             pending.append(compilers.submit(duration))
+            def coding_keys():
+                run(['-Onone' if a == '-O' else a for a in swift] + desk + checks_off + noauto
+                    + ['-suppress-warnings', '-enable-experimental-feature', 'ModuleSelector', '-module-name', 'EncoreCodingKeys15',
+                       '-Xfrontend', '-module-abi-name', '-Xfrontend', 'Swift',
+                       '-emit-object', ROOT / 'shims/older15/runtime/CodingKeys15.swift', '-o', 'CodingKeys15-swift.o'])
+            objects.append(work / 'CodingKeys15-swift.o')
+            pending.append(compilers.submit(coding_keys))
             # Regular expressions, and the recognition of characters and words: Apple's own sources.
             import ios15_swift
             objects += ios15_swift.objects()
